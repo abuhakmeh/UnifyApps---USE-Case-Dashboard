@@ -2,6 +2,10 @@
 
 One place for every UnifyApps use case. Paste a prototype link and a team of AI agents builds the profile for you: what it is, the use-case type, a one- or two-line summary (English and Arabic), the industries it serves, the expected ROI, and the customer's logo. You don't fill in any forms.
 
+## Orbit Command Center (new)
+
+`orbit/` is a working prototype of an agentic operations center: insurance claims & fraud, a governance control plane and a fund dashboard, run by a fleet of governed agents with workflows, automations and approvals. It is also exposed as an **MCP server at `/mcp`** so it can be registered on UnifyApps as a custom MCP server. Open `/orbit` on any deployment, or run `npm run orbit`. See [orbit/README.md](orbit/README.md).
+
 ## What's inside
 
 | Area | What it does |

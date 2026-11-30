@@ -14,3 +14,6 @@ services:
         sync: false
       - key: ADMIN_TOKEN
         generateValue: true
+      # Bearer token UnifyApps (or any MCP client) sends to /mcp. Copy it from the Render dashboard.
+      - key: ORBIT_MCP_TOKEN
+        generateValue: true

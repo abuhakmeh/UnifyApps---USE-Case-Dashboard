@@ -12,6 +12,7 @@ import { aiEnabled, MODEL } from "./agents/claude.js";
 import { redact } from "./redact.js";
 import { stats, graph } from "./search.js";
 import { VERTICALS, USE_CASE_TYPES, STAGES } from "./taxonomy.js";
+import { mountOrbit } from "../orbit/router.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -29,6 +30,9 @@ const admin = (req, res, next) => (isAdmin(req) ? next() : res.status(401).json(
 const reveal = (req) => isAdmin(req) && req.get("x-reveal") === "1";
 const view = (req) => (uc) => redact(uc, db.settings, reveal(req));
 const visible = (req) => db.list().filter((u) => isAdmin(req) || u.status === "ready");
+
+// Orbit Command Center (claims, governance, funds, agents, workflows) + its MCP server at /mcp.
+mountOrbit(app);
 
 // ---------- API ----------
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
@@ -187,7 +191,7 @@ app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d", fallthrough: fals
 const dist = path.resolve(here, "../dist");
 if (fs.existsSync(dist)) {
   app.use(express.static(dist, { index: false, maxAge: "1h" }));
-  app.get(/^\/(?!api|uploads).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
+  app.get(/^\/(?!api|uploads|orbit|mcp).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
 }
 
 // Resume anything interrupted by a restart.
