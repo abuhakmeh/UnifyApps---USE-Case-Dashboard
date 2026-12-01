@@ -6,6 +6,7 @@ import LinkDrop from "./LinkDrop.jsx";
 import UseCaseCard from "./UseCaseCard.jsx";
 import Icon from "./Icon.jsx";
 import { CountUp, Steps, localized } from "./common.jsx";
+import { byOpens, topRanks } from "../lib/core.js";
 
 export default function Dashboard({ items, config, onOpen, onCreated, canEdit }) {
   const { t, tx, lang, dir, money, num } = useI18n();
@@ -14,7 +15,7 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit })
   const [type, setType] = useState("");
   const [stage, setStage] = useState("");
   const [customer, setCustomer] = useState("");
-  const [sort, setSort] = useState("new");
+  const [sort, setSort] = useState("top");
 
   const ready = items.filter((u) => u.status === "ready");
   const live = items.filter((u) => ["queued", "processing"].includes(u.status));
@@ -37,6 +38,7 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit })
     });
     if (sort === "value") list = [...list].sort((a, b) => (b.roi?.annual_value_usd || 0) - (a.roi?.annual_value_usd || 0));
     if (sort === "az") list = [...list].sort((a, b) => (localized(a, lang, "title") || "").localeCompare(localized(b, lang, "title") || ""));
+    if (sort === "top") return [...list].sort(byOpens);
     return [...list].sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
   }, [items, q, vertical, type, stage, customer, sort, lang]);
 
@@ -44,6 +46,7 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit })
   const hours = ready.reduce((s, u) => s + (u.roi?.hours_saved_per_year || 0), 0);
   const payback = ready.length ? ready.reduce((s, u) => s + (u.roi?.payback_months || 0), 0) / ready.length : 0;
   const anyFilter = q || vertical || type || stage || customer;
+  const ranks = useMemo(() => topRanks(items), [items]);
   const tax = config?.taxonomy || { verticals: [], types: [], stages: [] };
 
   return (
@@ -90,7 +93,7 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit })
           <select className="select" value={type} onChange={(e) => setType(e.target.value)} aria-label={t("type")}><option value="">{t("all_types")}</option>{tax.types.map((x) => <option key={x} value={x}>{tx(x)}</option>)}</select>
           <select className="select" value={stage} onChange={(e) => setStage(e.target.value)} aria-label={t("stage")}><option value="">{t("all_stages")}</option>{tax.stages.map((x) => <option key={x} value={x}>{tx(x)}</option>)}</select>
           <select className="select" value={customer} onChange={(e) => setCustomer(e.target.value)} aria-label={t("customer")}><option value="">{t("all_customers")}</option>{customers.map((x) => <option key={x} value={x}>{x}</option>)}</select>
-          <select className="select" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort"><option value="new">{t("sort_new")}</option><option value="value">{t("sort_value")}</option><option value="az">{t("sort_az")}</option></select>
+          <select className="select" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort"><option value="top">{t("sort_top")}</option><option value="new">{t("sort_new")}</option><option value="value">{t("sort_value")}</option><option value="az">{t("sort_az")}</option></select>
           <button className="btn" onClick={() => { setQ(""); setVertical(""); setType(""); setStage(""); setCustomer(""); }} disabled={!anyFilter}>{t("clear")}</button>
         </div>
 
@@ -105,7 +108,7 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit })
         {items.length === 0 ? (
           <div className="empty"><div className="orb" /><h3>{t("empty_title")}</h3><p>{t("empty_sub")}</p></div>
         ) : (
-          <div className="grid">{filtered.map((u) => <UseCaseCard key={u.id} uc={u} onOpen={onOpen} />)}</div>
+          <div className="grid">{filtered.map((u) => <UseCaseCard key={u.id} uc={u} onOpen={onOpen} rank={ranks.get(u.id)} />)}</div>
         )}
       </div>
     </>

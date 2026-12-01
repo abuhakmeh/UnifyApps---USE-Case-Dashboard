@@ -4,7 +4,7 @@ import Icon from "./Icon.jsx";
 import { LogoTile, Steps, localized, useCustomerName } from "./common.jsx";
 import DashboardArt from "./DashboardArt.jsx";
 
-export default function UseCaseCard({ uc, onOpen }) {
+export default function UseCaseCard({ uc, onOpen, rank }) {
   const { t, tx, lang, money } = useI18n();
   const custName = useCustomerName();
   const ref = useRef(null);
@@ -22,9 +22,10 @@ export default function UseCaseCard({ uc, onOpen }) {
   const title = localized(uc, lang, "title") || uc.source?.title || uc.url;
 
   return (
-    <article ref={ref} className={`card ${processing ? "processing" : ""}`} onMouseMove={onMove} onMouseLeave={onLeave} onClick={() => onOpen(uc.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onOpen(uc.id)}>
+    <article ref={ref} className={`card ${processing ? "processing" : ""} ${rank ? `top top-${rank}` : ""}`} onMouseMove={onMove} onMouseLeave={onLeave} onClick={() => onOpen(uc.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onOpen(uc.id)}>
       <div className="card-glare" />
       <div className="card-media">
+        {rank && <div className="top-badge" title={`${t("opened_n").replace("{n}", uc.opens)}`}><Icon name="star" size={13} /> #{rank} <span>{t("top_label")}</span></div>}
         {uc.screenshot ? <img className="shot" src={uc.screenshot} alt="" loading="lazy" /> : uc.coverArt ? <img className="card-cover" src={uc.coverArt} alt="" loading="lazy" /> : <DashboardArt uc={uc} hidden={uc.customer?.hidden} building={processing} />}
         <div className="card-top">
           <span className="pill">{processing ? <><span className="dot dot-pulse" style={{ color: "var(--cyan)" }} /> {t("processing")}</> : uc.status === "failed" ? <><span className="dot" style={{ color: "var(--red)" }} /> {t("failed")}</> : tx(uc.stage)}</span>

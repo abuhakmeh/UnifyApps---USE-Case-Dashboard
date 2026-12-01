@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useI18n } from "../i18n.js";
 import DashboardArt from "./DashboardArt.jsx";
 import { localized, useCustomerName } from "./common.jsx";
+import { byOpens } from "../lib/core.js";
 
 // The hero's "orbit": real use-case cards circling the core in 3D. Drag to spin, click to open.
 export default function OrbitCarousel({ items, onOpen }) {
@@ -10,7 +11,7 @@ export default function OrbitCarousel({ items, onOpen }) {
   const ring = useRef(null);
   const st = useRef({ angle: 0, vel: 0.12, drag: null, moved: 0, hover: false });
   const ready = items.filter((u) => u.status === "ready");
-  const cards = [...ready.filter((u) => u.featured), ...ready.filter((u) => !u.featured)].slice(0, 10);
+  const cards = [...ready].sort(byOpens).slice(0, 10);
   const list = cards.length >= 5 ? cards : [...cards, ...Array.from({ length: Math.max(0, 6 - cards.length) }, (_, i) => ({ ghost: true, id: `g${i}` }))];
   const n = list.length;
 

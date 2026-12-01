@@ -3,6 +3,7 @@ import { useI18n } from "../i18n.js";
 import { api } from "../api.js";
 import Icon from "./Icon.jsx";
 import { CountUp, LogoTile, localized, useCustomerName } from "./common.jsx";
+import { byOpens } from "../lib/core.js";
 
 const PALETTE = ["#8b7cff", "#22d3ee", "#e9c46a", "#f472b6", "#34d399", "#5b8cff", "#fb923c", "#a3e635", "#c084fc", "#2dd4bf", "#fbbf24", "#94a3b8"];
 
@@ -132,9 +133,9 @@ export default function Tower({ items, onOpen, canEdit, config, toast }) {
           <h3>{t("all_items")}</h3>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>{t("title")}</th><th>{t("customer")}</th><th>{t("type")}</th><th>{t("verticals")}</th><th>{t("stage")}</th><th>{t("kpi_value")}</th><th>{t("assets")}</th></tr></thead>
+              <thead><tr><th>{t("title")}</th><th>{t("customer")}</th><th>{t("type")}</th><th>{t("verticals")}</th><th>{t("stage")}</th><th>{t("kpi_value")}</th><th>{t("assets")}</th><th>{t("opens")}</th></tr></thead>
               <tbody>
-                {ready.map((u) => (
+                {[...ready].sort(byOpens).map((u) => (
                   <tr key={u.id} className="click" onClick={() => onOpen(u.id)}>
                     <td className="strong">{localized(u, lang, "title")}</td>
                     <td><div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>{u.customer?.name && <LogoTile customer={u.customer} size={26} />}{custName(u.customer) || "—"}</div></td>
@@ -143,6 +144,7 @@ export default function Tower({ items, onOpen, canEdit, config, toast }) {
                     <td>{tx(u.stage)}</td>
                     <td className="strong">{u.roi ? money(u.roi.annual_value_usd) : "—"}</td>
                     <td>{num(u.assets?.length || 0)}</td>
+                    <td className="strong">{num(u.opens || 0)}</td>
                   </tr>
                 ))}
               </tbody>

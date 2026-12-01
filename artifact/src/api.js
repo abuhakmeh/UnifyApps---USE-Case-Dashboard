@@ -217,6 +217,10 @@ export const api = {
     if (uc.customer?.logoId) assets.delete(uc.customer.logoId).catch(() => {});
     return save(id, { customer: { ...(uc.customer || { name: "Customer" }), logo: r.url, logoId: r.id } });
   },
+  recordOpen: async (id) => {
+    const uc = items.find((x) => x.id === id); if (!uc || uc.example) return;
+    await save(id, { opens: (uc.opens || 0) + 1, lastOpenedAt: now() }).catch(() => {});
+  },
   setScreenshot: async (id, file) => {
     const uc = items.find((x) => x.id === id); if (!uc) return;
     const assets = await cap("assets"); if (!assets) throw new Error("Uploads are not available here");

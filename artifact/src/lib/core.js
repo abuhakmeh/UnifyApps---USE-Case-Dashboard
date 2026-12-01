@@ -84,3 +84,11 @@ export function graph(list) {
   }
   return { nodes: [...nodes.values()], links };
 }
+
+// Most-opened first; processing items stay at the top so progress is visible.
+export const byOpens = (a, b) => (["queued", "processing"].includes(b.status) - ["queued", "processing"].includes(a.status))
+  || (b.opens || 0) - (a.opens || 0) || (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || String(b.createdAt).localeCompare(String(a.createdAt));
+export function topRanks(list) {
+  const ranked = list.filter((u) => u.status === "ready" && (u.opens || 0) > 0).sort(byOpens).slice(0, 3);
+  return new Map(ranked.map((u, i) => [u.id, i + 1]));
+}

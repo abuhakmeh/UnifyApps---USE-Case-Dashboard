@@ -409,3 +409,7 @@ td.strong { color: var(--text); font-weight: 500; }
 .btn-shot { border-color: rgba(34,211,238,.55); color: var(--ink-cyan); }
 .shot-ask { display: flex; gap: 12px; align-items: center; color: var(--text-2); font-size: 14px; line-height: 1.5; border-style: dashed; border-color: rgba(34,211,238,.45); }
 .shot-ask svg { color: var(--cyan); flex-shrink: 0; }
+.card.top { border-color: rgba(233,196,106,.45); }
+.card.top-1 { box-shadow: 0 0 0 1px rgba(233,196,106,.5), 0 18px 50px -18px rgba(233,196,106,.45); }
+.top-badge { position: absolute; z-index: 3; bottom: 14px; inset-inline-end: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #2a1d02; background: var(--grad-gold); box-shadow: 0 6px 18px -6px rgba(233,196,106,.8); white-space: nowrap; }
+.top-badge span { font-weight: 600; }

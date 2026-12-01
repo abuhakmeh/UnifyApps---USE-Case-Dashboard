@@ -152,6 +152,7 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
   useEffect(() => { api.get(id, editing).then(setUc).catch(() => onClose()); }, [id, editing, items]);
   // The editor must start from the real record, never the anonymised view.
   useEffect(() => { if (!editing) { setEditUc(null); return; } api.get(id, true).then(setEditUc); }, [id, editing]);
+  useEffect(() => { if (canEdit) api.recordOpen(id); }, [id]);
   useEffect(() => { const k = (e) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
 
   const processing = ["queued", "processing"].includes(uc?.status);
