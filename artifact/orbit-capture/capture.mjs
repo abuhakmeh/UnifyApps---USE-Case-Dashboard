@@ -13,7 +13,9 @@ fs.mkdirSync(outDir, { recursive: true });
 const report = { startedAt: new Date().toISOString(), loggedIn: {}, results: [] };
 const save = () => fs.writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
 
-const { EMAIL = process.env.ORBIT_EMAIL, PASSWORD = process.env.ORBIT_PASSWORD } = {};
+// Values pasted with quotes or stray spaces are a common cause of "Invalid username or password".
+const clean = (v) => String(v ?? "").trim().replace(/^(["'])(.*)\1$/s, "$2");
+const EMAIL = clean(process.env.ORBIT_EMAIL), PASSWORD = clean(process.env.ORBIT_PASSWORD).replace(/\r?\n$/, "");
 let pw; try { pw = await import("playwright"); } catch { pw = createRequire(import.meta.url)("playwright"); }
 const browser = await pw.chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
