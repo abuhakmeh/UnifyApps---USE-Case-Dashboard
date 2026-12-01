@@ -3,6 +3,8 @@ import { useI18n } from "../i18n.js";
 import { api } from "../api.js";
 import Icon from "./Icon.jsx";
 import DashboardArt from "./DashboardArt.jsx";
+import RoiCase from "./RoiCase.jsx";
+import ShareDialog from "./ShareDialog.jsx";
 import { LogoTile, localized, STEP_LABEL, useCustomerName } from "./common.jsx";
 
 const safeHref = (u) => (typeof u === "string" && (/^https:\/\//i.test(u) || u.startsWith("/_blob/")) ? u : undefined);
@@ -131,6 +133,10 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
   const [editing, setEditing] = useState(false);
   const [editUc, setEditUc] = useState(null);
   const [sureDelete, setSureDelete] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [drawing, setDrawing] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [showCalc, setShowCalc] = useState(false);
 
   useEffect(() => { api.get(id, editing).then(setUc).catch(() => onClose()); }, [id, editing, items]);
   // The editor must start from the real record, never the anonymised view.
@@ -146,7 +152,7 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
       <div className="overlay" onClick={onClose} />
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={uc.title || uc.url}>
         <div className="detail-hero">
-          {uc.screenshot ? <img src={uc.screenshot} alt="" /> : <DashboardArt uc={uc} hidden={uc.customer?.hidden} building={processing} />}
+          {uc.coverArt ? <img src={uc.coverArt} alt="" /> : uc.screenshot ? <img src={uc.screenshot} alt="" /> : <DashboardArt uc={uc} hidden={uc.customer?.hidden} building={processing} />}
           <button className="btn btn-icon detail-close" onClick={onClose} aria-label={t("close")}><Icon name="close" /></button>
         </div>
         <div className="detail-head">
@@ -162,6 +168,8 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
           <div className="detail-actions">
             {safeHref(uc.url) && <a className="btn btn-primary" href={uc.url} target="_blank" rel="noreferrer"><Icon name="ext" size={16} /> {t("open_prototype")}</a>}
             {canEdit && <>
+              <button className="btn" onClick={() => setSharing(true)}><Icon name="send" size={16} /> {t("share_client")}</button>
+              <button className="btn" disabled={drawing || processing} onClick={async () => { setDrawing(true); try { await api.redraw(uc.id); toast(t("toast_redrawn")); } catch (e) { toast(e.message || String(e.code)); } finally { setDrawing(false); } }}>{drawing ? <span className="spinner" /> : <Icon name="spark" size={16} />} {t("redraw")}</button>
               <button className="btn" onClick={() => setEditing(!editing)} aria-pressed={editing}><Icon name="edit" size={16} /> {t("edit")}</button>
               <button className="btn" disabled={processing} onClick={() => { api.reanalyze(uc.id); toast(t("toast_rerun")); }}><Icon name="refresh" size={16} /> {t("rerun")}</button>
               {sureDelete
@@ -175,6 +183,31 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
           <div className="stack">
             {editing && editUc && <Editor key={editUc.updatedAt} uc={editUc} config={config} onDone={(saved) => { setEditing(false); if (saved) toast(t("toast_saved")); }} />}
             {uc.status === "failed" && <div className="panel notice-error">{uc.error}</div>}
+            {canEdit && uc.needsContext && uc.contextQuestion && !processing && (
+              <div className="panel context-ask">
+                <h3><span><Icon name="bot" size={14} /> {t("claude_asks")}</span></h3>
+                <p style={{ margin: "0 0 12px", fontWeight: 500 }}>{uc.contextQuestion}</p>
+                <div className="row" style={{ flexWrap: "nowrap" }}>
+                  <input id="ctx-answer" className="input" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder={t("context_placeholder")} onKeyDown={(e) => e.key === "Enter" && answer.trim() && api.answerContext(uc.id, answer).then(() => { setAnswer(""); toast(t("toast_rerun")); })} />
+                  <button className="btn btn-primary" disabled={!answer.trim()} onClick={() => api.answerContext(uc.id, answer).then(() => { setAnswer(""); toast(t("toast_rerun")); })}>{t("answer_rerun")}</button>
+                </div>
+              </div>
+            )}
+            {uc.fit?.length > 0 && (
+              <div className="panel">
+                <h3>{t("industry_fit")}</h3>
+                <div className="fit-list">
+                  {uc.fit.map((f) => (
+                    <div key={f.vertical} className="fit-row">
+                      <div className="fit-head"><b>{tx(f.vertical)}</b><span className="val">{num(f.score)}%</span></div>
+                      <div className="bar-track"><div className="bar-fill" style={{ width: `${f.score}%` }} /></div>
+                      {f.why && <small className="muted">{f.why}</small>}
+                    </div>
+                  ))}
+                </div>
+                {uc.tags?.length > 0 && <div className="multi" style={{ marginTop: 14 }}>{uc.tags.map((g) => <span key={g} className="pill">#{g}</span>)}</div>}
+              </div>
+            )}
             {uc.problem && <div className="panel"><h3>{t("detail_problem")}</h3><p className="muted" style={{ margin: 0 }}>{uc.problem}</p></div>}
             {uc.capabilities?.length > 0 && <div className="panel"><h3>{t("detail_capabilities")}</h3><div className="multi">{uc.capabilities.map((c) => <span key={c} className="pill">{c}</span>)}</div></div>}
             {(uc.integrations?.length > 0 || uc.personas?.length > 0) && (
@@ -183,6 +216,10 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
                 {uc.personas?.length > 0 && <><h3>{t("detail_personas")}</h3><div className="multi">{uc.personas.map((c) => <span key={c} className="pill">{c}</span>)}</div></>}
               </div>
             )}
+            <div className="panel">
+              <h3>{t("dashboard_view")}</h3>
+              <div className="dash-frame">{uc.screenshot ? <img src={uc.screenshot} alt="" /> : <DashboardArt uc={uc} hidden={uc.customer?.hidden} />}</div>
+            </div>
             <div className="panel">
               <h3>{t("detail_assets")}</h3>
               <div className="assets">
@@ -212,8 +249,17 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
                 <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>{t("per_year")} · {t("est")} · {t("payback")} {num(roi.payback_months, { maximumFractionDigits: 1 })} {t("months")}</div>
                 {roi.metrics?.length > 0 && <div className="metrics">{roi.metrics.map((m) => <div className="metric" key={m.label}><b>{m.value}</b><span>{(lang === "ar" && m.label_ar) || m.label}</span></div>)}</div>}
                 {roi.assumptions?.length > 0 && <><h3 style={{ marginTop: 18 }}>{t("detail_assumptions")}</h3><ul className="list">{roi.assumptions.map((a) => <li key={a}>{a}</li>)}</ul></>}
+                {roi.inputs && <button className="btn btn-sm btn-ghost" style={{ marginTop: 10, paddingInline: 0 }} onClick={() => setShowCalc(!showCalc)} aria-expanded={showCalc}>{showCalc ? "−" : "+"} {t("how_calculated")}</button>}
+                {showCalc && roi.inputs && (
+                  <div className="calc">
+                    <div>{num(roi.inputs.volume)} {t("calc_cases")} × {num(roi.inputs.adoption_pct)}% {t("calc_adoption")} × ({num(roi.inputs.minutes_before)} − {num(roi.inputs.minutes_after)}) {t("months") === "mo" ? "min" : "دقيقة"} ÷ 60 = <b>{num(roi.hours_saved_per_year)} h</b></div>
+                    <div>{num(roi.hours_saved_per_year)} h × ${num(roi.inputs.hourly_cost)} {t("calc_rate")}{roi.inputs.cost_per_error ? ` + ${t("calc_errors")}` : ""}{roi.inputs.other_benefit ? ` + ${t("calc_other")}` : ""} = <b>{money(roi.annual_value_usd)}</b></div>
+                    <div>{t("payback")}: {money(roi.inputs.implementation_cost)} ÷ ({t("calc_monthly_net")}) = <b>{num(roi.payback_months, { maximumFractionDigits: 1 })} {t("months")}</b></div>
+                  </div>
+                )}
               </div>
             )}
+            {(canEdit || uc.roiCase) && <RoiCase uc={uc} canEdit={canEdit} toast={toast} />}
             {canEdit && (
               <div className="panel">
                 <h3>{t("detail_pipeline")} {uc.analyzer && <span className="pill">{uc.analyzer === "claude" ? "Claude" : t("keyword")}</span>}</h3>
@@ -230,6 +276,7 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
           </div>
         </div>
       </aside>
+      {sharing && <ShareDialog uc={uc} onClose={() => setSharing(false)} toast={toast} />}
     </>
   );
 }

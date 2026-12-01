@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
 // Animated "universe" core: a glowing faceted orb, orbit rings with travelling nodes and a star field.
-export default function Hero3D({ dir = "ltr", nodes = 12 }) {
+export default function Hero3D({ dir = "ltr", nodes = 12, calm = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -26,7 +26,8 @@ export default function Hero3D({ dir = "ltr", nodes = 12 }) {
 
     const ringColors = [0x8b7cff, 0x22d3ee, 0xe9c46a];
     const orbiters = [];
-    ringColors.forEach((c, i) => {
+    if (calm) { core.scale.setScalar(0.75); wire.scale.setScalar(0.75); halo.scale.setScalar(0.9); }
+    (calm ? [] : ringColors).forEach((c, i) => {
       const r = 4.4 + i * 1.35;
       const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 8, 200), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.45 }));
       const tilt = new THREE.Group();
@@ -92,6 +93,6 @@ export default function Hero3D({ dir = "ltr", nodes = 12 }) {
       renderer.dispose(); scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
       el.removeChild(renderer.domElement);
     };
-  }, [dir, nodes]);
+  }, [dir, nodes, calm]);
   return <div className="hero-canvas" ref={ref} aria-hidden="true" />;
 }

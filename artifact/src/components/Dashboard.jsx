@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useI18n } from "../i18n.js";
 import Hero3D from "./Hero3D.jsx";
+import OrbitCarousel from "./OrbitCarousel.jsx";
 import LinkDrop from "./LinkDrop.jsx";
 import UseCaseCard from "./UseCaseCard.jsx";
 import Icon from "./Icon.jsx";
@@ -48,8 +49,8 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit })
   return (
     <>
       <section className="hero">
-        <Hero3D dir={dir} nodes={Math.max(9, ready.length)} />
-        <div className="container">
+        <Hero3D dir={dir} calm />
+        <div className="container hero-grid">
           <div className="hero-content">
             <span className="kicker"><b>AI</b> {t("hero_kicker")}</span>
             <h1>{t("hero_title_1")}<br /><span className="grad-text">{t("hero_title_2")}</span></h1>
@@ -67,6 +68,7 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit })
               </div>
             )}
           </div>
+          <OrbitCarousel items={items} onOpen={onOpen} />
         </div>
       </section>
 

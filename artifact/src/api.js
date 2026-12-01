@@ -3,7 +3,8 @@
 // server version's api.js so the screens are unchanged.
 import { VERTICALS, USE_CASE_TYPES, STAGES } from "./lib/taxonomy.js";
 import { redact, stats, graph } from "./lib/core.js";
-import { analyse, estimateRoi, ask, freshPipeline } from "./lib/agents.js";
+import { analyse, estimateRoi, ask, freshPipeline, illustrate, roiQuestions, roiHypothesis } from "./lib/agents.js";
+import { computeRoi, cleanInputs } from "./lib/roi.js";
 
 const use = (name) => (window.claude?.use ? window.claude.use(name).catch(() => null) : Promise.resolve(null));
 const caps = {};
@@ -85,8 +86,9 @@ async function runPipeline(id, screenshotBlob) {
       title: keep("title", p.title), titleAr: keep("titleAr", p.title_ar), summary: keep("summary", p.summary), summaryAr: keep("summaryAr", p.summary_ar),
       problem: p.problem, type: keep("type", p.type), secondaryTypes: p.secondary_types, verticals: keep("verticals", p.verticals.length ? p.verticals : ["Cross-industry"]),
       stage: keep("stage", p.stage), capabilities: p.capabilities, integrations: p.integrations, personas: p.personas, tags: p.tags, analyzer: p.analyzer,
+      fit: p.fit || [], needsContext: Boolean(p.needs_context), contextQuestion: p.question || "",
     });
-    await step("analyst", { status: "done", detail: `${p.type} · ${p.verticals.join(", ")}` });
+    await step("analyst", { status: "done", detail: `${p.type} · ${(p.fit || []).slice(0, 3).map((f) => `${f.vertical} ${f.score}%`).join(", ") || p.verticals.join(", ")}` });
 
     await step("roi", { status: "running" });
     try {
@@ -102,6 +104,19 @@ async function runPipeline(id, screenshotBlob) {
       await save(id, { customer: { ...(c2.customer || {}), name }, customerHint: name, customerDetected: false });
       await step("brand", { status: "done", detail: c2.customer?.logo ? `${name} · logo on file` : `${name} · upload a logo on the profile` });
     } else await step("brand", { status: "skipped", detail: "No customer identified" });
+
+    await step("artist", { status: "running" });
+    try {
+      const c4 = items.find((u) => u.id === id);
+      const svg = await illustrate(sample, { ...p, title: c4.title, summary: c4.summary, type: c4.type, verticals: c4.verticals });
+      const assets = await cap("assets");
+      if (svg && assets) {
+        const r = await assets.upload(new Blob([svg], { type: "image/svg+xml" }), { type: "image/svg+xml" });
+        if (c4.coverArtId) assets.delete(c4.coverArtId).catch(() => {});
+        await save(id, { coverArt: r.url, coverArtId: r.id });
+        await step("artist", { status: "done", detail: "Cover picture drawn" });
+      } else await step("artist", { status: "skipped", detail: sample ? "No picture returned" : "Needs Claude" });
+    } catch (e) { await step("artist", { status: "failed", detail: e.message || String(e.code) }); }
 
     const c3 = items.find((u) => u.id === id);
     await step("graph", { status: "done", detail: `${(c3.verticals?.length || 0) + (c3.integrations?.length || 0) + (name ? 1 : 0) + 1} relationships indexed` });
@@ -201,6 +216,33 @@ export const api = {
     const r = await assets.upload(file);
     if (uc.customer?.logoId) assets.delete(uc.customer.logoId).catch(() => {});
     return save(id, { customer: { ...(uc.customer || { name: "Customer" }), logo: r.url, logoId: r.id } });
+  },
+  answerContext: async (id, answer) => {
+    const uc = items.find((x) => x.id === id); if (!uc || !answer.trim()) return;
+    const notes = [uc.ownerNotes, answer.trim()].filter(Boolean).join("\n");
+    const assets = [...(uc.assets || []), { id: newId(), kind: "note", title: uc.contextQuestion || "Context", text: answer.trim(), createdAt: now() }];
+    await save(id, { ownerNotes: notes, assets, needsContext: false, contextQuestion: "", locked: [] });
+    runPipeline(id);
+  },
+  redraw: async (id) => {
+    const uc = items.find((x) => x.id === id); if (!uc) return;
+    const svg = await illustrate(await cap("sample"), uc);
+    if (!svg) throw new Error("Claude did not return a picture. Try again.");
+    const assets = await cap("assets");
+    const r = await assets.upload(new Blob([svg], { type: "image/svg+xml" }), { type: "image/svg+xml" });
+    if (uc.coverArtId) assets.delete(uc.coverArtId).catch(() => {});
+    await save(id, { coverArt: r.url, coverArtId: r.id });
+  },
+  roiQuestions: async (id, lang) => { const uc = items.find((x) => x.id === id); return roiQuestions(await cap("sample"), uc, lang); },
+  computeRoi: (inputs) => computeRoi(cleanInputs(inputs)),
+  saveRoiCase: async (id, { inputs, questions, lang }) => {
+    const uc = items.find((x) => x.id === id); if (!uc) return;
+    const clean = cleanInputs(inputs), result = computeRoi(clean);
+    const h = await roiHypothesis(await cap("sample"), uc, clean, result, lang).catch(() => ({ hypothesis: "", risks: [] }));
+    const roiCase = { inputs: clean, questions, result, ...h, lang, at: now() };
+    await save(id, { roiCase, interested: true });
+    log("roi_case", uc.title, id);
+    return roiCase;
   },
   stats: async () => { await start(); return stats(items.map(view(false)), settings.hideCustomers ? activity.map((e) => ({ ...e, title: items.find((u) => u.id === e.useCaseId) ? view(false)(items.find((u) => u.id === e.useCaseId)).title : e.title, detail: "" })) : activity); },
   graph: async () => { await start(); return graph(items.map(view(false))); },

@@ -58,7 +58,7 @@ export default function Tower({ items, onOpen, canEdit, config, toast }) {
 
   const stageOrder = config?.taxonomy?.stages || [];
   const stageMax = Math.max(1, ...s.byStage.map((x) => x.count));
-  const agentStats = ["scout", "analyst", "roi", "brand", "graph"].map((k) => {
+  const agentStats = ["scout", "analyst", "roi", "brand", "artist", "graph"].map((k) => {
     const runs = items.flatMap((u) => u.pipeline || []).filter((p) => p.key === k);
     return { k, ok: runs.filter((p) => p.status === "done").length, fail: runs.filter((p) => p.status === "failed").length, running: runs.filter((p) => p.status === "running").length };
   });

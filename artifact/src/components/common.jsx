@@ -30,7 +30,7 @@ export function LogoTile({ customer, size }) {
   return <div className="logo-tile" style={style}><img src={customer.logo} alt={`${customer.name} logo`} onError={() => setBroken(true)} /></div>;
 }
 
-export const STEP_LABEL = { scout: "agent_scout", analyst: "agent_analyst", roi: "agent_roi", brand: "agent_brand", graph: "agent_graph" };
+export const STEP_LABEL = { scout: "agent_scout", analyst: "agent_analyst", roi: "agent_roi", brand: "agent_brand", graph: "agent_graph", artist: "agent_artist" };
 
 export function Steps({ pipeline = [] }) {
   const { t } = useI18n();
