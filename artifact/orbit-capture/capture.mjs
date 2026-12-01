@@ -43,6 +43,7 @@ for (const t of targets) {
     await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
     if (isLogin(page.url())) {
       const origin = new URL(t.url).origin;
+      if (report.loggedIn[origin] === false) { r.error = report.error; report.results.push(r); await page.close(); save(); continue; }
       if (!(await login(page, origin))) { r.error = report.error; report.results.push(r); await page.close(); save(); continue; }
       await page.goto(t.url, { waitUntil: "domcontentloaded", timeout: 45000 });
       await page.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
