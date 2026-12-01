@@ -25,10 +25,10 @@ export default function UseCaseCard({ uc, onOpen }) {
     <article ref={ref} className={`card ${processing ? "processing" : ""}`} onMouseMove={onMove} onMouseLeave={onLeave} onClick={() => onOpen(uc.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onOpen(uc.id)}>
       <div className="card-glare" />
       <div className="card-media">
-        {uc.coverArt ? <img className="card-cover" src={uc.coverArt} alt="" loading="lazy" /> : uc.screenshot ? <img className="shot" src={uc.screenshot} alt="" loading="lazy" /> : <DashboardArt uc={uc} hidden={uc.customer?.hidden} building={processing} />}
+        {uc.screenshot ? <img className="shot" src={uc.screenshot} alt="" loading="lazy" /> : uc.coverArt ? <img className="card-cover" src={uc.coverArt} alt="" loading="lazy" /> : <DashboardArt uc={uc} hidden={uc.customer?.hidden} building={processing} />}
         <div className="card-top">
           <span className="pill">{processing ? <><span className="dot dot-pulse" style={{ color: "var(--cyan)" }} /> {t("processing")}</> : uc.status === "failed" ? <><span className="dot" style={{ color: "var(--red)" }} /> {t("failed")}</> : tx(uc.stage)}</span>
-          {uc.example ? <span className="pill">{t("example")}</span> : uc.featured && <span className="pill"><Icon name="star" size={12} /> {t("featured")}</span>}
+          {!processing && !uc.screenshot && !uc.example && uc.status === "ready" ? <span className="pill pill-shot"><Icon name="upload" size={12} /> {t("add_screenshot")}</span> : uc.example ? <span className="pill">{t("example")}</span> : uc.featured && <span className="pill"><Icon name="star" size={12} /> {t("featured")}</span>}
         </div>
         {uc.customer?.name && (
           <div className="card-customer"><LogoTile customer={uc.customer} /> <span>{custName(uc.customer)}</span></div>

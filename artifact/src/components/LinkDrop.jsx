@@ -76,19 +76,23 @@ export default function LinkDrop({ onCreated, canEdit }) {
           </div>
         </div>
       )}
+      {(link || shot) && (
+        <div className="shot-first">
+          <div className="shot-drop" role="button" tabIndex={0}
+            onClick={() => fileRef.current?.click()} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && fileRef.current?.click()}
+            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); takeFile(e.dataTransfer.files?.[0]); }}>
+            {preview ? <img src={preview} alt="" className="shot-thumb" /> : <Icon name="upload" size={18} />}
+            <span>{shot ? <><b>{shot.name || t("shot_pasted")}</b> · {t("shot_change")}</> : <><b>{t("shot_title_main")}</b> {t("shot_sub_main")}</>}</span>
+            {shot && <button type="button" className="btn btn-sm btn-ghost" style={{ marginInlineStart: "auto" }} onClick={(e) => { e.stopPropagation(); setShot(null); }}>{t("remove")}</button>}
+            <input ref={fileRef} id="drop-shot" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(e) => takeFile(e.target.files?.[0])} />
+          </div>
+        </div>
+      )}
       <button type="button" className="drop-toggle" onClick={() => setMore(!more)} aria-expanded={more}>{more ? "−" : "+"} {t("drop_more")}</button>
       {more && (
         <div className="drop-extra">
           <input id="drop-customer" className="input" value={customer} onChange={(e) => { setCustomer(e.target.value); setTypedCustomer(true); }} placeholder={t("customer_hint")} />
           <label className="check"><input id="drop-confidential" type="checkbox" checked={confidential} onChange={(e) => setConfidential(e.target.checked)} /> {t("confidential")}</label>
-          <div className="shot-drop full" role="button" tabIndex={0}
-            onClick={() => fileRef.current?.click()} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && fileRef.current?.click()}
-            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); takeFile(e.dataTransfer.files?.[0]); }}>
-            {preview ? <img src={preview} alt="" className="shot-thumb" /> : <Icon name="upload" size={18} />}
-            <span>{shot ? <><b>{shot.name || t("shot_pasted")}</b> · {t("shot_change")}</> : <><b>{t("shot_title")}</b> {t("shot_sub")}</>}</span>
-            {shot && <button type="button" className="btn btn-sm btn-ghost" style={{ marginInlineStart: "auto" }} onClick={(e) => { e.stopPropagation(); setShot(null); }}>{t("remove")}</button>}
-            <input ref={fileRef} id="drop-shot" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(e) => takeFile(e.target.files?.[0])} />
-          </div>
           <textarea id="drop-notes" className="textarea full" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("notes_hint")} />
         </div>
       )}

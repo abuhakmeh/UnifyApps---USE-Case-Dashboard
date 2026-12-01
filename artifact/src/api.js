@@ -105,8 +105,8 @@ async function runPipeline(id, screenshotBlob) {
       await step("brand", { status: "done", detail: c2.customer?.logo ? `${name} · logo on file` : `${name} · upload a logo on the profile` });
     } else await step("brand", { status: "skipped", detail: "No customer identified" });
 
-    await step("artist", { status: "running" });
-    try {
+    if (items.find((u) => u.id === id).screenshot) await step("artist", { status: "skipped", detail: "Using the screenshot" });
+    else { await step("artist", { status: "running" }); try {
       const c4 = items.find((u) => u.id === id);
       const svg = await illustrate(sample, { ...p, title: c4.title, summary: c4.summary, type: c4.type, verticals: c4.verticals });
       const assets = await cap("assets");
@@ -116,7 +116,7 @@ async function runPipeline(id, screenshotBlob) {
         await save(id, { coverArt: r.url, coverArtId: r.id });
         await step("artist", { status: "done", detail: "Cover picture drawn" });
       } else await step("artist", { status: "skipped", detail: sample ? "No picture returned" : "Needs Claude" });
-    } catch (e) { await step("artist", { status: "failed", detail: e.message || String(e.code) }); }
+    } catch (e) { await step("artist", { status: "failed", detail: e.message || String(e.code) }); } }
 
     const c3 = items.find((u) => u.id === id);
     await step("graph", { status: "done", detail: `${(c3.verticals?.length || 0) + (c3.integrations?.length || 0) + (name ? 1 : 0) + 1} relationships indexed` });
@@ -216,6 +216,15 @@ export const api = {
     const r = await assets.upload(file);
     if (uc.customer?.logoId) assets.delete(uc.customer.logoId).catch(() => {});
     return save(id, { customer: { ...(uc.customer || { name: "Customer" }), logo: r.url, logoId: r.id } });
+  },
+  setScreenshot: async (id, file) => {
+    const uc = items.find((x) => x.id === id); if (!uc) return;
+    const assets = await cap("assets"); if (!assets) throw new Error("Uploads are not available here");
+    const r = await assets.upload(file);
+    if (uc.screenshotId) assets.delete(uc.screenshotId).catch(() => {});
+    await save(id, { screenshot: r.url, screenshotId: r.id });
+    log("asset", uc.title, id, "screenshot");
+    runPipeline(id, file);
   },
   answerContext: async (id, answer) => {
     const uc = items.find((x) => x.id === id); if (!uc || !answer.trim()) return;

@@ -403,3 +403,9 @@ td.strong { color: var(--text); font-weight: 500; }
 .orbit-card.ghost { border-style: dashed; box-shadow: none; }
 .orbit-controls { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--text-3); }
 .orbit-controls .btn-icon { width: 32px; font-size: 18px; }
+.shot-first { margin-top: 12px; }
+.shot-first .shot-drop { border-color: rgba(34,211,238,.5); background: color-mix(in srgb, var(--surface-solid) 85%, transparent); backdrop-filter: blur(14px); }
+.pill-shot { color: var(--ink-cyan) !important; }
+.btn-shot { border-color: rgba(34,211,238,.55); color: var(--ink-cyan); }
+.shot-ask { display: flex; gap: 12px; align-items: center; color: var(--text-2); font-size: 14px; line-height: 1.5; border-style: dashed; border-color: rgba(34,211,238,.45); }
+.shot-ask svg { color: var(--cyan); flex-shrink: 0; }

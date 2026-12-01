@@ -137,6 +137,17 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
   const [drawing, setDrawing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
+  const [shotBusy, setShotBusy] = useState(false);
+  const addShot = async (file) => {
+    if (!file || !file.type?.startsWith("image/")) return;
+    setShotBusy(true);
+    try { await api.setScreenshot(id, file); toast(t("toast_shot")); } catch (e) { toast(e.code === "too_large" ? t("shot_too_large") : e.message || String(e.code)); } finally { setShotBusy(false); }
+  };
+  useEffect(() => {
+    if (!canEdit) return;
+    const onPaste = (e) => { const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); addShot(f); } };
+    window.addEventListener("paste", onPaste); return () => window.removeEventListener("paste", onPaste);
+  }, [canEdit, id]);
 
   useEffect(() => { api.get(id, editing).then(setUc).catch(() => onClose()); }, [id, editing, items]);
   // The editor must start from the real record, never the anonymised view.
@@ -152,7 +163,7 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
       <div className="overlay" onClick={onClose} />
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={uc.title || uc.url}>
         <div className="detail-hero">
-          {uc.coverArt ? <img src={uc.coverArt} alt="" /> : uc.screenshot ? <img src={uc.screenshot} alt="" /> : <DashboardArt uc={uc} hidden={uc.customer?.hidden} building={processing} />}
+          {uc.screenshot ? <img src={uc.screenshot} alt="" /> : uc.coverArt ? <img src={uc.coverArt} alt="" /> : <DashboardArt uc={uc} hidden={uc.customer?.hidden} building={processing} />}
           <button className="btn btn-icon detail-close" onClick={onClose} aria-label={t("close")}><Icon name="close" /></button>
         </div>
         <div className="detail-head">
@@ -168,6 +179,7 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
           <div className="detail-actions">
             {safeHref(uc.url) && <a className="btn btn-primary" href={uc.url} target="_blank" rel="noreferrer"><Icon name="ext" size={16} /> {t("open_prototype")}</a>}
             {canEdit && <>
+              <label className={`btn ${uc.screenshot ? "" : "btn-shot"}`}>{shotBusy ? <span className="spinner" /> : <Icon name="upload" size={16} />} {uc.screenshot ? t("replace_screenshot") : t("add_screenshot")}<input id="detail-shot" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => addShot(e.target.files?.[0])} /></label>
               <button className="btn" onClick={() => setSharing(true)}><Icon name="send" size={16} /> {t("share_client")}</button>
               <button className="btn" disabled={drawing || processing} onClick={async () => { setDrawing(true); try { await api.redraw(uc.id); toast(t("toast_redrawn")); } catch (e) { toast(e.message || String(e.code)); } finally { setDrawing(false); } }}>{drawing ? <span className="spinner" /> : <Icon name="spark" size={16} />} {t("redraw")}</button>
               <button className="btn" onClick={() => setEditing(!editing)} aria-pressed={editing}><Icon name="edit" size={16} /> {t("edit")}</button>
@@ -183,6 +195,9 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
           <div className="stack">
             {editing && editUc && <Editor key={editUc.updatedAt} uc={editUc} config={config} onDone={(saved) => { setEditing(false); if (saved) toast(t("toast_saved")); }} />}
             {uc.status === "failed" && <div className="panel notice-error">{uc.error}</div>}
+            {canEdit && !uc.screenshot && !processing && (
+              <div className="panel shot-ask"><Icon name="upload" size={18} /><span>{t("shot_ask")}</span></div>
+            )}
             {canEdit && uc.needsContext && uc.contextQuestion && !processing && (
               <div className="panel context-ask">
                 <h3><span><Icon name="bot" size={14} /> {t("claude_asks")}</span></h3>
