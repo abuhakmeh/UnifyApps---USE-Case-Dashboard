@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useI18n } from "../i18n.js";
 import Hero3D from "./Hero3D.jsx";
 import OrbitCarousel from "./OrbitCarousel.jsx";
+import OrbitPanel from "./OrbitPanel.jsx";
 import LinkDrop from "./LinkDrop.jsx";
 import UseCaseCard from "./UseCaseCard.jsx";
 import Icon from "./Icon.jsx";
@@ -59,6 +60,7 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit })
             <h1>{t("hero_title_1")}<br /><span className="grad-text">{t("hero_title_2")}</span></h1>
             <p className="lead">{t("hero_sub")}</p>
             <LinkDrop onCreated={onCreated} canEdit={canEdit} />
+            {canEdit && <OrbitPanel items={items} compact toast={() => {}} />}
             {live.length > 0 && (
               <div className="live">
                 {live.map((u) => (

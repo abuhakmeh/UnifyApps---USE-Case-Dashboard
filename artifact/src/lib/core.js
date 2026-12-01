@@ -20,7 +20,7 @@ export function redact(uc, settings, reveal = false) {
     roi: uc.roi && { ...uc.roi, headline: scrub(uc.roi.headline), headline_ar: scrub(uc.roi.headline_ar), assumptions: scrub(uc.roi.assumptions) },
     assets: (uc.assets || []).map((a) => ({ ...a, title: scrub(a.title), text: scrub(a.text) })),
     pipeline: (uc.pipeline || []).map((p) => ({ ...p, detail: scrub(p.detail || "") })),
-    contextQuestion: scrub(uc.contextQuestion || ""),
+    contextQuestion: scrub(uc.contextQuestion || ""), demoText: scrub(uc.demoText || ""), demoTitle: scrub(uc.demoTitle || ""),
     fit: (uc.fit || []).map((f) => ({ ...f, why: scrub(f.why) })),
     roiCase: uc.roiCase && { ...uc.roiCase, hypothesis: scrub(uc.roiCase.hypothesis), risks: scrub(uc.roiCase.risks), questions: (uc.roiCase.questions || []).map((q) => ({ ...q, question: scrub(q.question), help: scrub(q.help) })) },
   };

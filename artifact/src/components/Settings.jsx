@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useI18n } from "../i18n.js";
 import { api } from "../api.js";
+import OrbitPanel from "./OrbitPanel.jsx";
 
 export default function Settings({ config, items, toast }) {
   const { t } = useI18n();
@@ -11,6 +12,7 @@ export default function Settings({ config, items, toast }) {
     <div className="container page">
       <div className="page-head"><h1>{t("settings_title")}</h1></div>
       <div className="settings">
+        {config?.isAdmin && <OrbitPanel items={items} toast={toast} />}
         <div className="panel setting">
           <div><h4>{t("hide_customers")}</h4><p>{t("hide_customers_sub")}</p></div>
           <button className={`switch ${s.hideCustomers ? "on" : ""}`} onClick={() => api.settings({ hideCustomers: !s.hideCustomers }).catch((e) => toast(e.message))} disabled={!config?.isAdmin} aria-pressed={!!s.hideCustomers} aria-label={t("hide_customers")} />

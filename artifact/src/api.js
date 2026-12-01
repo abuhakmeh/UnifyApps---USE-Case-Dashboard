@@ -13,6 +13,8 @@ const cap = (name) => (caps[name] ||= use(name));
 let items = [];
 let settings = { hideCustomers: false };
 let activity = [];
+let orbit = null;
+export const ORBIT_JOB = "trig_011Ct5d93uVUayCad3ywXzT2";
 const listeners = new Set();
 const emit = () => listeners.forEach((fn) => fn());
 let started = null;
@@ -33,14 +35,31 @@ function start() {
       }, () => { clearTimeout(timer); resolve(); });
       db.doc("meta/settings").onSnapshot((d) => { settings = { hideCustomers: false, ...(d.data() || {}) }; emit(); });
       db.collection("activity").orderBy("at", "desc").limit(60).onSnapshot((s) => { activity = s.docs.map((d) => ({ id: d.id, ...d.data() })); emit(); });
+      db.doc("meta/orbit").onSnapshot((d) => { orbit = d.data() || null; emit(); reanalyseCaptured(); });
     });
     // A run interrupted by closing the tab stays "processing"; flag it so it can be re-run.
     for (const u of items) if (["processing", "queued"].includes(u.status) && Date.now() - Date.parse(u.updatedAt || u.createdAt) > 5 * 60000) {
       db.doc(`usecases/${u.id}`).update({ status: "failed", error: "Interrupted before the agents finished. Use Re-run agents." });
     }
+    reanalyseCaptured();
     return true;
   })();
   return started;
+}
+
+// Use cases the Orbit job just captured get their profile rewritten from the real demo.
+let reanalysing = false;
+async function reanalyseCaptured() {
+  if (reanalysing) return;
+  const user = await cap("user");
+  if (!user || !(await user.canEdit().catch(() => false))) return;
+  reanalysing = true;
+  try {
+    for (const u of items.filter((x) => x.needsReanalysis && x.status === "ready")) {
+      await save(u.id, { needsReanalysis: false, locked: (u.locked || []).filter((f) => !["title", "titleAr", "summary", "summaryAr"].includes(f)) });
+      await runPipeline(u.id);
+    }
+  } finally { reanalysing = false; }
 }
 
 async function save(id, patch) {
@@ -76,10 +95,10 @@ async function runPipeline(id, screenshotBlob) {
     await step("scout", { status: "running" });
     let shot = screenshotBlob || null;
     if (!shot && uc.screenshot) { try { shot = await (await fetch(uc.screenshot)).blob(); } catch { shot = null; } }
-    await step("scout", { status: "done", detail: shot ? "Link + screenshot" : "Link and notes (no screenshot)" });
+    await step("scout", { status: "done", detail: uc.demoText ? "Real demo page from Orbit (screenshot + text)" : shot ? "Link + screenshot" : "Link and notes (no screenshot)" });
 
     await step("analyst", { status: "running" });
-    const p = await analyse(sample, { url: uc.url, customer: uc.customerHint, customerDetected: uc.customerDetected, notes: uc.ownerNotes, screenshot: shot });
+    const p = await analyse(sample, { url: uc.url, customer: uc.customerHint, customerDetected: uc.customerDetected, notes: uc.ownerNotes, screenshot: shot, demoText: uc.demoText, demoTitle: uc.demoTitle });
     const cur = items.find((u) => u.id === id);
     const keep = (f, v) => (cur.locked?.includes(f) ? cur[f] : v);
     await save(id, {
@@ -216,6 +235,15 @@ export const api = {
     const r = await assets.upload(file);
     if (uc.customer?.logoId) assets.delete(uc.customer.logoId).catch(() => {});
     return save(id, { customer: { ...(uc.customer || { name: "Customer" }), logo: r.url, logoId: r.id } });
+  },
+  orbit: () => orbit,
+  requestOrbitUpdate: async (ids = []) => {
+    const db = await cap("db");
+    for (const id of ids) await save(id, { orbitRefresh: true });
+    const mcp = await cap("mcp");
+    if (!mcp) throw Object.assign(new Error("Background jobs are not available in this view. Open the page on claude.ai and allow the Claude Code Remote connector."), { code: "no_mcp" });
+    await mcp.callTool("Claude Code Remote", "fire_trigger", { trigger_id: ORBIT_JOB, text: ids.length ? `Refresh requested for: ${ids.join(", ")}` : "Update requested from the catalogue page." });
+    await db.doc("meta/orbit").set({ ...(orbit || {}), status: "requested", requestedAt: now(), message: "Job started. It usually takes a few minutes." });
   },
   recordOpen: async (id) => {
     const uc = items.find((x) => x.id === id); if (!uc || uc.example) return;

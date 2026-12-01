@@ -423,3 +423,7 @@ td.strong { color: var(--text); font-weight: 500; }
 .card:hover .hero-shot-bg { transform: scale(1.05); }
 .card:hover .hero-shot-window { transform: perspective(900px) rotateY(-8deg) rotateX(3deg) translateY(-4px); }
 .detail-hero .hero-shot-window { width: 46%; bottom: 22%; }
+.orbit-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; font-size: 13px; }
+.orbit-steps { margin: 14px 0 0; padding-inline-start: 20px; color: var(--text-2); font-size: 14px; line-height: 1.7; }
+.orbit-strip { display: flex; gap: 10px; align-items: center; margin-top: 14px; padding: 10px 14px; border-radius: 14px; font-size: 13px; background: color-mix(in srgb, var(--surface-solid) 85%, transparent); border: 1px solid rgba(34,211,238,.4); backdrop-filter: blur(14px); color: var(--ink-cyan); }
+.pill-red { color: var(--red); border-color: rgba(251,113,133,.35); background: rgba(251,113,133,.1); }
