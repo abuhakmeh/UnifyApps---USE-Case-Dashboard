@@ -3,6 +3,7 @@ import { useI18n } from "../i18n.js";
 import { api } from "../api.js";
 import Icon from "./Icon.jsx";
 import DashboardArt from "./DashboardArt.jsx";
+import HeroShot from "./HeroShot.jsx";
 import RoiCase from "./RoiCase.jsx";
 import ShareDialog from "./ShareDialog.jsx";
 import { LogoTile, localized, STEP_LABEL, useCustomerName } from "./common.jsx";
@@ -164,7 +165,7 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
       <div className="overlay" onClick={onClose} />
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={uc.title || uc.url}>
         <div className="detail-hero">
-          {uc.screenshot ? <img src={uc.screenshot} alt="" /> : uc.coverArt ? <img src={uc.coverArt} alt="" /> : <DashboardArt uc={uc} hidden={uc.customer?.hidden} building={processing} />}
+          {uc.screenshot ? <img src={uc.screenshot} alt="" /> : <HeroShot uc={uc} hidden={uc.customer?.hidden} building={processing} />}
           <button className="btn btn-icon detail-close" onClick={onClose} aria-label={t("close")}><Icon name="close" /></button>
         </div>
         <div className="detail-head">

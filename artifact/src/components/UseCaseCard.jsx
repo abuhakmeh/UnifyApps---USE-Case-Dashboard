@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { useI18n } from "../i18n.js";
 import Icon from "./Icon.jsx";
 import { LogoTile, Steps, localized, useCustomerName } from "./common.jsx";
-import DashboardArt from "./DashboardArt.jsx";
+import HeroShot from "./HeroShot.jsx";
 
 export default function UseCaseCard({ uc, onOpen, rank }) {
   const { t, tx, lang, money } = useI18n();
@@ -26,7 +26,7 @@ export default function UseCaseCard({ uc, onOpen, rank }) {
       <div className="card-glare" />
       <div className="card-media">
         {rank && <div className="top-badge" title={`${t("opened_n").replace("{n}", uc.opens)}`}><Icon name="star" size={13} /> #{rank} <span>{t("top_label")}</span></div>}
-        {uc.screenshot ? <img className="shot" src={uc.screenshot} alt="" loading="lazy" /> : uc.coverArt ? <img className="card-cover" src={uc.coverArt} alt="" loading="lazy" /> : <DashboardArt uc={uc} hidden={uc.customer?.hidden} building={processing} />}
+        {uc.screenshot ? <img className="shot" src={uc.screenshot} alt="" loading="lazy" /> : <HeroShot uc={uc} hidden={uc.customer?.hidden} building={processing} />}
         <div className="card-top">
           <span className="pill">{processing ? <><span className="dot dot-pulse" style={{ color: "var(--cyan)" }} /> {t("processing")}</> : uc.status === "failed" ? <><span className="dot" style={{ color: "var(--red)" }} /> {t("failed")}</> : tx(uc.stage)}</span>
           {!processing && !uc.screenshot && !uc.example && uc.status === "ready" ? <span className="pill pill-shot"><Icon name="upload" size={12} /> {t("add_screenshot")}</span> : uc.example ? <span className="pill">{t("example")}</span> : uc.featured && <span className="pill"><Icon name="star" size={12} /> {t("featured")}</span>}

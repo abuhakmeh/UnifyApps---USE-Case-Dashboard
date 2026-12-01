@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useI18n } from "../i18n.js";
-import DashboardArt from "./DashboardArt.jsx";
+import HeroShot from "./HeroShot.jsx";
 import { localized, useCustomerName } from "./common.jsx";
 import { byOpens } from "../lib/core.js";
 
@@ -52,7 +52,7 @@ export default function OrbitCarousel({ items, onOpen }) {
               onClick={() => !u.ghost && st.current.moved < 6 && onOpen(u.id)} onKeyDown={(e) => !u.ghost && e.key === "Enter" && onOpen(u.id)}>
               {u.ghost ? <div className="orbit-ghost" /> : (
                 <>
-                  <div className="orbit-media">{u.screenshot ? <img src={u.screenshot} alt="" draggable="false" /> : u.coverArt ? <img src={u.coverArt} alt="" draggable="false" /> : <DashboardArt uc={u} hidden={u.customer?.hidden} />}</div>
+                  <div className="orbit-media">{u.screenshot ? <img src={u.screenshot} alt="" draggable="false" /> : <HeroShot uc={u} hidden={u.customer?.hidden} />}</div>
                   <div className="orbit-info">
                     <span className="orbit-tag">{tx(u.verticals?.[0] || u.type || "")}</span>
                     <b>{localized(u, lang, "title")}</b>

@@ -413,3 +413,13 @@ td.strong { color: var(--text); font-weight: 500; }
 .card.top-1 { box-shadow: 0 0 0 1px rgba(233,196,106,.5), 0 18px 50px -18px rgba(233,196,106,.45); }
 .top-badge { position: absolute; z-index: 3; bottom: 14px; inset-inline-end: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #2a1d02; background: var(--grad-gold); box-shadow: 0 6px 18px -6px rgba(233,196,106,.8); white-space: nowrap; }
 .top-badge span { font-weight: 600; }
+/* ---------- composed picture: industry scene + floating dashboard ---------- */
+.hero-shot { position: absolute; inset: 0; overflow: hidden; background: #070a1f; }
+.hero-shot-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s ease; }
+.hero-shot-bg.fallback { background: radial-gradient(circle at 75% 30%, rgba(34,211,238,.45), transparent 45%), radial-gradient(circle at 20% 80%, rgba(139,124,255,.5), transparent 50%), #0a0d24; }
+.hero-shot-window { position: absolute; width: 60%; aspect-ratio: 16 / 9; right: 5%; bottom: 9%; border-radius: 10px; overflow: hidden; transform: perspective(900px) rotateY(-14deg) rotateX(5deg); box-shadow: 0 24px 50px -12px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.18), 0 0 40px -6px rgba(139,124,255,.55); transition: transform .6s ease; }
+[dir="rtl"] .hero-shot-window { right: auto; left: 5%; transform: perspective(900px) rotateY(14deg) rotateX(5deg); }
+.hero-shot-window .dash-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.card:hover .hero-shot-bg { transform: scale(1.05); }
+.card:hover .hero-shot-window { transform: perspective(900px) rotateY(-8deg) rotateX(3deg) translateY(-4px); }
+.detail-hero .hero-shot-window { width: 46%; bottom: 22%; }
