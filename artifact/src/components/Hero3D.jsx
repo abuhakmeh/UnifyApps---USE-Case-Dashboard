@@ -2,14 +2,20 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
 // Animated "universe" core: a glowing faceted orb, orbit rings with travelling nodes and a star field.
-export default function Hero3D({ dir = "ltr", nodes = 12, calm = false }) {
+export default function Hero3D({ dir = "ltr", nodes = 12, calm = false, onFail }) {
   const ref = useRef(null);
+  const failRef = useRef(onFail); failRef.current = onFail;
   useEffect(() => {
+    let raf;
     const el = ref.current;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer, failed = false;
+    const fail = (e) => { if (failed) return; failed = true; cancelAnimationFrame(raf); failRef.current?.(e); };
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
+    catch (e) { fail(e); return undefined; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     el.appendChild(renderer.domElement);
+    renderer.domElement.addEventListener("webglcontextlost", (ev) => { ev.preventDefault(); fail(new Error("WebGL context lost")); });
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
     camera.position.set(0, 0, 14);
@@ -73,8 +79,9 @@ export default function Hero3D({ dir = "ltr", nodes = 12, calm = false }) {
     const ro = new ResizeObserver(resize);
     ro.observe(el);
 
-    let raf, t = 0;
+    let t = 0;
     const tick = () => {
+      if (failed) return;
       t += reduce ? 0 : 0.01;
       core.rotation.y += reduce ? 0 : 0.004; core.rotation.x += reduce ? 0 : 0.002;
       wire.rotation.y -= reduce ? 0 : 0.002;
@@ -83,15 +90,15 @@ export default function Hero3D({ dir = "ltr", nodes = 12, calm = false }) {
       stars.rotation.y += reduce ? 0 : 0.0004;
       group.rotation.y += (mouse.x * 0.5 - group.rotation.y) * 0.04;
       group.rotation.x += (mouse.y * 0.3 - group.rotation.x) * 0.04;
-      renderer.render(scene, camera);
+      try { renderer.render(scene, camera); } catch (e) { fail(e); return; }
       raf = requestAnimationFrame(tick);
     };
     tick();
 
     return () => {
-      cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("pointermove", onMove);
+      failed = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("pointermove", onMove);
       renderer.dispose(); scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
-      el.removeChild(renderer.domElement);
+      renderer.domElement.remove();
     };
   }, [dir, nodes, calm]);
   return <div className="hero-canvas" ref={ref} aria-hidden="true" />;

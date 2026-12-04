@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useI18n } from "../i18n.js";
 import Hero3D from "./Hero3D.jsx";
+import ThreeBoundary from "./ThreeBoundary.jsx";
 import OrbitCarousel from "./OrbitCarousel.jsx";
 import OrbitPanel from "./OrbitPanel.jsx";
 import LinkDrop from "./LinkDrop.jsx";
@@ -9,7 +10,7 @@ import Icon from "./Icon.jsx";
 import { CountUp, Steps, localized } from "./common.jsx";
 import { byOpens, topRanks } from "../lib/core.js";
 
-export default function Dashboard({ items, config, onOpen, onCreated, canEdit }) {
+export default function Dashboard({ items, config, onOpen, onCreated, canEdit, view3d, onFail3d }) {
   const { t, tx, lang, dir, money, num } = useI18n();
   const [q, setQ] = useState("");
   const [vertical, setVertical] = useState("");
@@ -53,7 +54,7 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit })
   return (
     <>
       <section className="hero">
-        <Hero3D dir={dir} calm />
+        {view3d ? <ThreeBoundary onError={onFail3d}><Hero3D dir={dir} calm onFail={onFail3d} /></ThreeBoundary> : <div className="hero-static" aria-hidden="true"><div className="hero-static-core" /></div>}
         <div className="container hero-grid">
           <div className="hero-content">
             <span className="kicker"><b>AI</b> {t("hero_kicker")}</span>

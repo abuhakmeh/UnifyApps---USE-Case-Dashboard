@@ -6,6 +6,9 @@ import Dashboard from "./components/Dashboard.jsx";
 import Detail from "./components/Detail.jsx";
 import Tower from "./components/Tower.jsx";
 import Graph3D from "./components/Graph3D.jsx";
+import Graph2D from "./components/Graph2D.jsx";
+import ThreeBoundary from "./components/ThreeBoundary.jsx";
+import { webglSupported } from "./lib/webgl.js";
 import Ask from "./components/Ask.jsx";
 import Settings from "./components/Settings.jsx";
 import { useToast } from "./components/common.jsx";
@@ -28,6 +31,9 @@ export default function App() {
   const [items, setItems] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [openId, setOpenId] = useState(null);
+  // 2D is the default; 3D is opt-in and only offered where WebGL works.
+  const has3d = useMemo(() => webglSupported(), []);
+  const [view3d, setView3d] = useState(() => has3d && pref("ua-view", "2d") === "3d");
   const [toastEl, toast] = useToast();
   const route = useRoute();
   const i18n = useMemo(() => makeI18n(lang), [lang]);
@@ -41,6 +47,12 @@ export default function App() {
     return api.subscribe(() => { loadItems(); api.config().then(setConfig); });
   }, []);
 
+  const setView = (on) => { setView3d(on); save("ua-view", on ? "3d" : "2d"); };
+  const fail3d = useCallback((err) => {
+    console.warn("3D view unavailable, showing 2D:", err?.message || err);
+    setView3d((was) => { if (was) toast(i18n.t("webgl_fallback")); return false; });
+    save("ua-view", "2d");
+  }, [i18n]);
   const canEdit = Boolean(config?.isAdmin);
   const hide = config?.settings?.hideCustomers;
   const nav = [["", "nav_dashboard"], ["tower", "nav_tower"], ["graph", "nav_graph"], ["ask", "nav_ask"], ["options", "nav_settings"]];
@@ -64,6 +76,10 @@ export default function App() {
                   <Icon name={hide ? "eyeOff" : "eye"} size={15} /> <span className="hide-sm">{hide ? i18n.t("hidden_badge") : i18n.t("names_shown")}</span>
                 </button>
               )}
+              <div className="view-toggle" role="group" aria-label={i18n.t("view_mode")}>
+                <button className={`btn btn-sm ${!view3d ? "on" : ""}`} aria-pressed={!view3d} onClick={() => setView(false)}>2D</button>
+                <button className={`btn btn-sm ${view3d ? "on" : ""}`} aria-pressed={view3d} disabled={!has3d} title={has3d ? i18n.t("view_3d_tip") : i18n.t("webgl_unavailable")} onClick={() => setView(true)}>3D</button>
+              </div>
               <button className="btn btn-sm" onClick={() => setLang(lang === "en" ? "ar" : "en")}><Icon name="globe" size={15} /> {i18n.t("lang")}</button>
             </div>
           </div>
@@ -73,9 +89,11 @@ export default function App() {
           {loaded && config && !config.ready && (
             <div className="container"><div className="panel notice">{i18n.t("store_unavailable")}</div></div>
           )}
-          {route === "" && <Dashboard items={items} config={config} canEdit={canEdit} onOpen={setOpenId} onCreated={() => toast(i18n.t("toast_building"))} />}
+          {route === "" && <Dashboard items={items} config={config} canEdit={canEdit} view3d={view3d} onFail3d={fail3d} onOpen={setOpenId} onCreated={() => toast(i18n.t("toast_building"))} />}
           {route === "tower" && <Tower items={items} config={config} canEdit={canEdit} onOpen={setOpenId} toast={toast} />}
-          {route === "graph" && <Graph3D items={items} onOpen={setOpenId} />}
+          {route === "graph" && (view3d
+            ? <ThreeBoundary onError={fail3d}><Graph3D items={items} onOpen={setOpenId} onFail={fail3d} /></ThreeBoundary>
+            : <div className="container page"><div className="page-head"><h1>{i18n.t("graph_title")}</h1><p>{i18n.t("graph_sub_2d")}</p></div><Graph2D items={items} onOpen={setOpenId} /></div>)}
           {route === "ask" && <Ask items={items} config={config} onOpen={setOpenId} />}
           {route === "options" && <Settings config={config} items={items} toast={toast} />}
         </main>

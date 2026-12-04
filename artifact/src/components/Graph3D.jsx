@@ -30,7 +30,8 @@ function layout(nodes, links) {
   return P;
 }
 
-export default function Graph3D({ items, onOpen }) {
+export default function Graph3D({ items, onOpen, onFail }) {
+  const failRef = useRef(onFail); failRef.current = onFail;
   const { t } = useI18n();
   const ref = useRef(null);
   const [data, setData] = useState(null);
@@ -45,9 +46,13 @@ export default function Graph3D({ items, onOpen }) {
   useEffect(() => {
     if (!data || !ref.current) return;
     const el = ref.current;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer, failed = false, raf;
+    const fail = (e) => { if (failed) return; failed = true; cancelAnimationFrame(raf); failRef.current?.(e); };
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
+    catch (e) { fail(e); return undefined; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     el.appendChild(renderer.domElement);
+    renderer.domElement.addEventListener("webglcontextlost", (ev) => { ev.preventDefault(); fail(new Error("WebGL context lost")); });
     const labels = new CSS2DRenderer();
     labels.domElement.style.cssText = "position:absolute;inset:0;pointer-events:none";
     el.appendChild(labels.domElement);
@@ -135,16 +140,17 @@ export default function Graph3D({ items, onOpen }) {
     const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     resize();
     const ro = new ResizeObserver(resize); ro.observe(el);
-    let raf, tt = 0;
+    let tt = 0;
     const tick = () => {
+      if (failed) return;
       tt += 0.01;
       meshes.forEach((m, i) => { m.children[0].scale.setScalar(1 + Math.sin(tt * 2 + i) * 0.08); });
-      controls.update(); renderer.render(scene, camera); labels.render(scene, camera);
+      try { controls.update(); renderer.render(scene, camera); labels.render(scene, camera); } catch (e) { fail(e); return; }
       raf = requestAnimationFrame(tick);
     };
     tick();
     return () => {
-      cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); renderer.dispose();
+      failed = true; cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); renderer.dispose();
       scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
       el.innerHTML = "";
     };
