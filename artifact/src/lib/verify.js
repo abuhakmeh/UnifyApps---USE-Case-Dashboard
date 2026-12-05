@@ -31,3 +31,10 @@ export const initialVerification = ({ url, screenshot }) => (screenshot ? "ready
 export const looksLikeSecret = (s) => /\b(pass(word|wd|code)?|pwd|otp|secret|token|api[_ -]?key)\s*[:=]\s*\S+/i.test(String(s || ""));
 
 export const isSlackLink = (s) => /^https:\/\/[a-z0-9-]+\.slack\.com\//i.test(String(s || "").trim());
+
+// THE verification queue. The Showcase badge, its status breakdown and the Control Tower list all use
+// this one function, so they always describe the same records.
+// Rule: every record that is not Ready, whatever its agents are doing (queued, running, finished or failed),
+// except the sample "Example" records, which are illustrations rather than demos to verify.
+export const pendingQueue = (items) => items.filter((u) => !u.example && verificationOf(u) !== "ready");
+export const queueBreakdown = (queue) => VERIFY.filter((v) => v !== "ready").map((v) => ({ status: v, count: queue.filter((u) => verificationOf(u) === v).length }));

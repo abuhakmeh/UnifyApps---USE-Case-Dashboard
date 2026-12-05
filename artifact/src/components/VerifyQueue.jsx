@@ -2,19 +2,23 @@ import { useI18n } from "../i18n.js";
 import { api } from "../api.js";
 import Icon from "./Icon.jsx";
 import { VerifyPill } from "./NoShot.jsx";
-import { VERIFY, verificationOf, isLive, appIdOf } from "../lib/verify.js";
+import { useEffect, useRef } from "react";
+import { VERIFY, verificationOf, appIdOf, pendingQueue, queueBreakdown } from "../lib/verify.js";
 import { localized } from "./common.jsx";
 
 // Control Tower: entries saved before the demo was verified, plus possible duplicates (never merged automatically).
 export default function VerifyQueue({ items, onOpen, toast, canEdit }) {
   const { t, lang, date, num } = useI18n();
-  const pending = items.filter((u) => !u.example && !isLive(u) && u.status !== "failed").sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const pending = pendingQueue(items).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const ref = useRef(null);
+  useEffect(() => { if (window.__scrollToQueue && ref.current) { window.__scrollToQueue = false; ref.current.scrollIntoView({ block: "start" }); } }, [pending.length]);
   const dupes = api.duplicates();
   if (!canEdit) return null;
   return (
     <>
-      <div className="panel span-12 queue-panel">
-        <h3>{t("queue_title")} <span className="pill">{num(pending.length)}</span></h3>
+      <div className="panel span-12 queue-panel" ref={ref} id="verification-queue">
+        <h3>{t("queue_title")} <span className="queue-head"><span className="pill queue-total">{num(pending.length)}</span>{queueBreakdown(pending).map(({ status, count }) => count ? <span key={status} className={`vpill v-${status}`}>{num(count)} · {t(`v_${status}`)}</span> : null)}</span></h3>
+        <p className="muted queue-rule">{t("queue_rule")}</p>
         {pending.length === 0 ? <p className="muted" style={{ margin: 0 }}>{t("queue_empty")}</p> : (
           <div className="queue-list">
             {pending.map((u) => {
@@ -29,6 +33,7 @@ export default function VerifyQueue({ items, onOpen, toast, canEdit }) {
                       {u.slackSource ? <a className="inline-link" href={u.slackSource} target="_blank" rel="noreferrer"><Icon name="link" size={12} /> {t("slack_source")}</a> : <span className="muted">{t("no_slack")}</span>}
                       <span className="muted">· {date(u.createdAt)}</span>
                       {["queued", "processing"].includes(u.status) && <span className="muted">· {t("processing")}</span>}
+                      {u.status === "failed" && <span className="pill pill-red">{t("failed")}</span>}
                     </span>
                   </div>
                   <div className="queue-actions">

@@ -9,7 +9,7 @@ import UseCaseCard from "./UseCaseCard.jsx";
 import Icon from "./Icon.jsx";
 import { CountUp, Steps, localized } from "./common.jsx";
 import { byOpens, topRanks } from "../lib/core.js";
-import { isLive, verificationOf } from "../lib/verify.js";
+import { isLive, pendingQueue, queueBreakdown } from "../lib/verify.js";
 
 export default function Dashboard({ items, config, onOpen, onCreated, canEdit, view3d, onFail3d }) {
   const { t, tx, lang, dir, money, num } = useI18n();
@@ -22,7 +22,7 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit, v
 
   // Only verified (Ready) use cases appear in the catalog; the rest wait in the Control Tower queue.
   const ready = items.filter(isLive);
-  const pending = items.filter((u) => u.status === "ready" && !isLive(u));
+  const pending = pendingQueue(items);
   const live = items.filter((u) => ["queued", "processing"].includes(u.status));
   const customers = [...new Set(ready.map((u) => u.customer?.name).filter(Boolean))].sort();
   const verticalCounts = useMemo(() => {
@@ -66,9 +66,9 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit, v
             <LinkDrop onCreated={onCreated} canEdit={canEdit} items={items} onOpen={onOpen} />
             {canEdit && <OrbitPanel items={items} compact toast={() => {}} />}
             {canEdit && pending.length > 0 && (
-              <a className="queue-note" href="#tower" onClick={(e) => { e.preventDefault(); window.location.hash = "tower"; }}>
+              <a className="queue-note" href="#tower" onClick={(e) => { e.preventDefault(); window.__scrollToQueue = true; window.location.hash = "tower"; }}>
                 <Icon name="bot" size={16} /> <span>{t("queue_note").replace("{n}", num(pending.length))}</span>
-                <span className="queue-note-split">{["needs_signin", "needs_screenshot"].map((v) => { const c = pending.filter((u) => verificationOf(u) === v).length; return c ? <span key={v} className={`vpill v-${v}`}>{num(c)} · {t(`v_${v}`)}</span> : null; })}</span>
+                <span className="queue-note-split">{queueBreakdown(pending).map(({ status, count }) => count ? <span key={status} className={`vpill v-${status}`}>{num(count)} · {t(`v_${status}`)}</span> : null)}</span>
               </a>
             )}
             {live.length > 0 && (

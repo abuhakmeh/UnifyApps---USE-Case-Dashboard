@@ -521,3 +521,5 @@ td.strong { color: var(--text); font-weight: 500; }
 .orbit-meta { align-items: baseline; }
 .orbit-meta > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .orbit-meta em { flex-shrink: 0; }
+.queue-head { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; text-transform: none; letter-spacing: 0; }
+.queue-rule { margin: -6px 0 12px; font-size: 13px; }
