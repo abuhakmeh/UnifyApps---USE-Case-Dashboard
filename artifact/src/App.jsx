@@ -18,8 +18,9 @@ const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { re
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const ROUTES = ["", "tower", "graph", "ask", "options"];
 
+// Pages: "" (showcase), tower, graph, ask, options, and uc-<id> for one use case on its own page.
 function useRoute() {
-  const read = () => { const h = window.location.hash.replace(/^#/, ""); return ROUTES.includes(h) ? h : ""; };
+  const read = () => { const h = window.location.hash.replace(/^#/, ""); return ROUTES.includes(h) || /^uc-[a-z0-9]+$/i.test(h) ? h : ""; };
   const [route, setRoute] = useState(read);
   useEffect(() => { const h = () => setRoute(read()); window.addEventListener("hashchange", h); return () => window.removeEventListener("hashchange", h); }, []);
   return route;
@@ -30,12 +31,26 @@ export default function App() {
   const [config, setConfig] = useState(null);
   const [items, setItems] = useState([]);
   const [loaded, setLoaded] = useState(false);
-  const [openId, setOpenId] = useState(null);
+  const route0 = useRoute();
+  const openId = route0.startsWith("uc-") ? route0.slice(3) : null;
+  const [from, setFrom] = useState("");
+  const scrollMemo = useState(() => new Map())[0];
+  const setOpenId = useCallback((id) => {
+    if (!id) return;
+    const cur = window.location.hash.replace(/^#/, "");
+    if (!cur.startsWith("uc-")) { setFrom(ROUTES.includes(cur) ? cur : ""); scrollMemo.set(cur, window.scrollY); }
+    window.location.hash = `uc-${id}`;
+  }, []);
+  const closeDetail = useCallback(() => {
+    window.location.hash = from || "";
+    const y = scrollMemo.get(from || "") || 0;
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+  }, [from]);
   // 2D is the default; 3D is opt-in and only offered where WebGL works.
   const has3d = useMemo(() => webglSupported(), []);
   const [view3d, setView3d] = useState(() => has3d && pref("ua-view", "2d") === "3d");
   const [toastEl, toast] = useToast();
-  const route = useRoute();
+  const route = openId ? from : route0;
   const i18n = useMemo(() => makeI18n(lang), [lang]);
 
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = i18n.dir; setViewLang(lang); save("ua-lang", lang); }, [lang]);
@@ -85,7 +100,7 @@ export default function App() {
           </div>
         </header>
 
-        <main>
+        <main hidden={Boolean(openId)} aria-hidden={Boolean(openId)}>
           {loaded && config && !config.ready && (
             <div className="container"><div className="panel notice">{i18n.t("store_unavailable")}</div></div>
           )}
@@ -98,8 +113,8 @@ export default function App() {
           {route === "options" && <Settings config={config} items={items} toast={toast} />}
         </main>
 
-        {route !== "ask" && <button className="fab" onClick={() => go("ask")}><Icon name="spark" /> <span>{i18n.t("nav_ask")}</span></button>}
-        {openId && <Detail key={openId} id={openId} items={items} config={config} canEdit={canEdit} toast={toast} onClose={() => setOpenId(null)} />}
+        {route !== "ask" && !openId && <button className="fab" onClick={() => go("ask")}><Icon name="spark" /> <span>{i18n.t("nav_ask")}</span></button>}
+        {openId && <Detail key={openId} id={openId} items={items} config={config} canEdit={canEdit} toast={toast} onClose={closeDetail} />}
         {toastEl}
 
         <footer className="footer">

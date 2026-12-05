@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useI18n } from "../i18n.js";
-import HeroShot from "./HeroShot.jsx";
+import NoShot from "./NoShot.jsx";
+import { isLive } from "../lib/verify.js";
 import { localized, useCustomerName } from "./common.jsx";
 import { byOpens } from "../lib/core.js";
 
@@ -10,7 +11,7 @@ export default function OrbitCarousel({ items, onOpen }) {
   const custName = useCustomerName();
   const ring = useRef(null);
   const st = useRef({ angle: 0, vel: 0.12, drag: null, moved: 0, hover: false });
-  const ready = items.filter((u) => u.status === "ready");
+  const ready = items.filter(isLive);
   const cards = [...ready].sort(byOpens).slice(0, 10);
   const list = cards.length >= 5 ? cards : [...cards, ...Array.from({ length: Math.max(0, 6 - cards.length) }, (_, i) => ({ ghost: true, id: `g${i}` }))];
   const n = list.length;
@@ -52,7 +53,7 @@ export default function OrbitCarousel({ items, onOpen }) {
               onClick={() => !u.ghost && st.current.moved < 6 && onOpen(u.id)} onKeyDown={(e) => !u.ghost && e.key === "Enter" && onOpen(u.id)}>
               {u.ghost ? <div className="orbit-ghost" /> : (
                 <>
-                  <div className="orbit-media">{u.screenshot ? <img src={u.screenshot} alt="" draggable="false" /> : <HeroShot uc={u} hidden={u.customer?.hidden} />}</div>
+                  <div className="orbit-media">{u.screenshot ? <img src={u.screenshot} alt="" draggable="false" /> : <NoShot />}</div>
                   <div className="orbit-info">
                     <span className="orbit-tag">{tx(u.verticals?.[0] || u.type || "")}</span>
                     <b>{localized(u, lang, "title")}</b>

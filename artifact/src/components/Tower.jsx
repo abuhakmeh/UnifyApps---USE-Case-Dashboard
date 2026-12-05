@@ -4,6 +4,8 @@ import { api } from "../api.js";
 import Icon from "./Icon.jsx";
 import { CountUp, LogoTile, localized, useCustomerName } from "./common.jsx";
 import { byOpens } from "../lib/core.js";
+import { isLive } from "../lib/verify.js";
+import VerifyQueue from "./VerifyQueue.jsx";
 
 const PALETTE = ["#8b7cff", "#22d3ee", "#e9c46a", "#f472b6", "#34d399", "#5b8cff", "#fb923c", "#a3e635", "#c084fc", "#2dd4bf", "#fbbf24", "#94a3b8"];
 
@@ -59,11 +61,11 @@ export default function Tower({ items, onOpen, canEdit, config, toast }) {
 
   const stageOrder = config?.taxonomy?.stages || [];
   const stageMax = Math.max(1, ...s.byStage.map((x) => x.count));
-  const agentStats = ["scout", "analyst", "roi", "brand", "artist", "graph"].map((k) => {
+  const agentStats = ["scout", "analyst", "roi", "brand", "graph"].map((k) => {
     const runs = items.flatMap((u) => u.pipeline || []).filter((p) => p.key === k);
     return { k, ok: runs.filter((p) => p.status === "done").length, fail: runs.filter((p) => p.status === "failed").length, running: runs.filter((p) => p.status === "running").length };
   });
-  const ready = items.filter((u) => u.status === "ready");
+  const ready = items.filter(isLive);
 
   return (
     <div className="container page">
@@ -82,6 +84,7 @@ export default function Tower({ items, onOpen, canEdit, config, toast }) {
       </div>
 
       <div className="tower">
+        <VerifyQueue items={items} onOpen={onOpen} toast={toast} canEdit={canEdit} />
         <div className="panel span-7"><h3>{t("by_vertical")}</h3><Bars data={s.byVertical} /></div>
         <div className="panel span-5"><h3>{t("by_type")}</h3><Donut data={s.byType} /></div>
         <div className="panel span-4">

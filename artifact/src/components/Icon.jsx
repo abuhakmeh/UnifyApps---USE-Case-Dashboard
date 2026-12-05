@@ -29,6 +29,7 @@ const P = {
   shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
   layers: "m12 3 9 5-9 5-9-5zM3 13l9 5 9-5",
   users: "M16 20v-2a4 4 0 0 0-8 0v2M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  back: "M19 12H5M12 19l-7-7 7-7",
   send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
 };
 export default function Icon({ name, size = 18, stroke = 2, style }) {

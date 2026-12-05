@@ -9,6 +9,7 @@ import UseCaseCard from "./UseCaseCard.jsx";
 import Icon from "./Icon.jsx";
 import { CountUp, Steps, localized } from "./common.jsx";
 import { byOpens, topRanks } from "../lib/core.js";
+import { isLive, verificationOf } from "../lib/verify.js";
 
 export default function Dashboard({ items, config, onOpen, onCreated, canEdit, view3d, onFail3d }) {
   const { t, tx, lang, dir, money, num } = useI18n();
@@ -19,7 +20,9 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit, v
   const [customer, setCustomer] = useState("");
   const [sort, setSort] = useState("top");
 
-  const ready = items.filter((u) => u.status === "ready");
+  // Only verified (Ready) use cases appear in the catalog; the rest wait in the Control Tower queue.
+  const ready = items.filter(isLive);
+  const pending = items.filter((u) => u.status === "ready" && !isLive(u));
   const live = items.filter((u) => ["queued", "processing"].includes(u.status));
   const customers = [...new Set(ready.map((u) => u.customer?.name).filter(Boolean))].sort();
   const verticalCounts = useMemo(() => {
@@ -29,7 +32,7 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit, v
 
   const filtered = useMemo(() => {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    let list = items.filter((u) => {
+    let list = ready.filter((u) => {
       if (vertical && !u.verticals?.includes(vertical)) return false;
       if (type && u.type !== type) return false;
       if (stage && u.stage !== stage) return false;
@@ -48,7 +51,7 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit, v
   const hours = ready.reduce((s, u) => s + (u.roi?.hours_saved_per_year || 0), 0);
   const payback = ready.length ? ready.reduce((s, u) => s + (u.roi?.payback_months || 0), 0) / ready.length : 0;
   const anyFilter = q || vertical || type || stage || customer;
-  const ranks = useMemo(() => topRanks(items), [items]);
+  const ranks = useMemo(() => topRanks(ready), [items]);
   const tax = config?.taxonomy || { verticals: [], types: [], stages: [] };
 
   return (
@@ -60,8 +63,14 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit, v
             <span className="kicker"><b>AI</b> {t("hero_kicker")}</span>
             <h1>{t("hero_title_1")}<br /><span className="grad-text">{t("hero_title_2")}</span></h1>
             <p className="lead">{t("hero_sub")}</p>
-            <LinkDrop onCreated={onCreated} canEdit={canEdit} />
+            <LinkDrop onCreated={onCreated} canEdit={canEdit} items={items} onOpen={onOpen} />
             {canEdit && <OrbitPanel items={items} compact toast={() => {}} />}
+            {canEdit && pending.length > 0 && (
+              <a className="queue-note" href="#tower" onClick={(e) => { e.preventDefault(); window.location.hash = "tower"; }}>
+                <Icon name="bot" size={16} /> <span>{t("queue_note").replace("{n}", num(pending.length))}</span>
+                <span className="queue-note-split">{["needs_signin", "needs_screenshot"].map((v) => { const c = pending.filter((u) => verificationOf(u) === v).length; return c ? <span key={v} className={`vpill v-${v}`}>{num(c)} · {t(`v_${v}`)}</span> : null; })}</span>
+              </a>
+            )}
             {live.length > 0 && (
               <div className="live">
                 {live.map((u) => (
@@ -108,8 +117,8 @@ export default function Dashboard({ items, config, onOpen, onCreated, canEdit, v
           <span style={{ marginInlineStart: "auto", color: "var(--text-3)", fontSize: 13 }}>{num(filtered.length)} {t("results")}</span>
         </div>
 
-        {items.length === 0 ? (
-          <div className="empty"><div className="orb" /><h3>{t("empty_title")}</h3><p>{t("empty_sub")}</p></div>
+        {ready.length === 0 ? (
+          <div className="empty"><div className="orb" /><h3>{pending.length ? t("empty_ready_title") : t("empty_title")}</h3><p>{pending.length ? t("empty_ready_sub").replace("{n}", num(pending.length)) : t("empty_sub")}</p></div>
         ) : (
           <div className="grid">{filtered.map((u) => <UseCaseCard key={u.id} uc={u} onOpen={onOpen} rank={ranks.get(u.id)} />)}</div>
         )}

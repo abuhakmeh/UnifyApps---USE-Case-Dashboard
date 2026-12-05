@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../i18n.js";
 import { api } from "../api.js";
 import Icon from "./Icon.jsx";
-import DashboardArt from "./DashboardArt.jsx";
-import HeroShot from "./HeroShot.jsx";
+import NoShot, { VerifyPill } from "./NoShot.jsx";
+import { verificationOf, VERIFY } from "../lib/verify.js";
 import RoiCase from "./RoiCase.jsx";
 import ShareDialog from "./ShareDialog.jsx";
 import { LogoTile, localized, STEP_LABEL, useCustomerName } from "./common.jsx";
@@ -89,16 +89,18 @@ function Editor({ uc, config, onDone }) {
     title: uc.title, titleAr: uc.titleAr, summary: uc.summary, summaryAr: uc.summaryAr, type: uc.type || config.taxonomy.types[0], stage: uc.stage,
     verticals: uc.verticals || [], customer: uc.customer?.name || "",
     annual: uc.roi?.annual_value_usd || 0, payback: uc.roi?.payback_months || 0, headline: uc.roi?.headline || "",
-    confidential: !!uc.confidential, featured: !!uc.featured,
+    confidential: !!uc.confidential, featured: !!uc.featured, slackSource: uc.slackSource || "",
   });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const toggleV = (v) => setF({ ...f, verticals: f.verticals.includes(v) ? f.verticals.filter((x) => x !== v) : [...f.verticals, v] });
+  const [err, setErr] = useState("");
   const save = async () => {
-    await api.update(uc.id, {
+    setErr("");
+    try { await api.update(uc.id, {
       title: f.title, titleAr: f.titleAr, summary: f.summary, summaryAr: f.summaryAr, type: f.type, stage: f.stage, verticals: f.verticals,
-      confidential: f.confidential, featured: f.featured, customer: f.customer.trim() ? { name: f.customer.trim() } : null,
+      confidential: f.confidential, featured: f.featured, slackSource: f.slackSource.trim(), customer: f.customer.trim() ? { name: f.customer.trim() } : null,
       roi: { annual_value_usd: Number(f.annual) || 0, payback_months: Number(f.payback) || 0, headline: f.headline },
-    });
+    }); } catch (e) { setErr(e.message || String(e.code)); return; }
     onDone(true);
   };
   return (
@@ -113,6 +115,7 @@ function Editor({ uc, config, onDone }) {
       </div>
       <div><span className="label">{t("verticals")}</span><div className="multi">{config.taxonomy.verticals.map((v) => <button type="button" key={v} className={`chip ${f.verticals.includes(v) ? "on" : ""}`} aria-pressed={f.verticals.includes(v)} onClick={() => toggleV(v)}>{tx(v)}</button>)}</div></div>
       <div><label className="label" htmlFor="ed-cust">{t("customer")}</label><input id="ed-cust" className="input" value={f.customer} onChange={set("customer")} /></div>
+      <div><label className="label" htmlFor="ed-slack">{t("slack_source")}</label><input id="ed-slack" className="input" inputMode="url" value={f.slackSource} onChange={set("slackSource")} placeholder="https://yourteam.slack.com/archives/…" /></div>
       <div className="row">
         <div style={{ flex: 2, minWidth: 180 }}><label className="label" htmlFor="ed-head">{t("roi_headline")}</label><input id="ed-head" className="input" value={f.headline} onChange={set("headline")} /></div>
         <div style={{ flex: 1, minWidth: 110 }}><label className="label" htmlFor="ed-val">{t("usd_year")}</label><input id="ed-val" className="input" type="number" min="0" value={f.annual} onChange={set("annual")} /></div>
@@ -122,6 +125,7 @@ function Editor({ uc, config, onDone }) {
         <label className="check"><input id="ed-conf" type="checkbox" checked={f.confidential} onChange={set("confidential")} /> {t("confidential")}</label>
         <label className="check"><input id="ed-feat" type="checkbox" checked={f.featured} onChange={set("featured")} /> {t("featured")}</label>
       </div>
+      {err && <div className="drop-error" role="alert">{err}</div>}
       <div className="row"><button className="btn btn-primary" onClick={save}>{t("save")}</button><button className="btn" onClick={() => onDone(false)}>{t("cancel")}</button></div>
     </div>
   );
@@ -135,7 +139,6 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
   const [editUc, setEditUc] = useState(null);
   const [sureDelete, setSureDelete] = useState(false);
   const [answer, setAnswer] = useState("");
-  const [drawing, setDrawing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
   const [shotBusy, setShotBusy] = useState(false);
@@ -154,19 +157,30 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
   // The editor must start from the real record, never the anonymised view.
   useEffect(() => { if (!editing) { setEditUc(null); return; } api.get(id, true).then(setEditUc); }, [id, editing]);
   useEffect(() => { if (canEdit) api.recordOpen(id); }, [id]);
-  useEffect(() => { const k = (e) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
+  useEffect(() => { const k = (e) => e.key === "Escape" && !e.target.closest?.("input,textarea,select") && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
+  useEffect(() => { window.scrollTo(0, 0); }, [id]);
 
   const processing = ["queued", "processing"].includes(uc?.status);
-  if (!uc) return <><div className="overlay" onClick={onClose} /><aside className="drawer" /></>;
+  const backBar = (
+    <div className="detail-bar">
+      <div className="container detail-bar-inner">
+        <button className="btn btn-sm detail-back" onClick={onClose}><Icon name="back" size={16} /> {t("back")}</button>
+        {uc && <span className="detail-bar-title">{localized(uc, lang, "title") || uc.url}</span>}
+        {uc && canEdit && <VerifyPill status={verificationOf(uc)} />}
+      </div>
+    </div>
+  );
+  if (!uc) return <section className="detail-page">{backBar}<div className="container page"><span className="spinner" /></div></section>;
   const roi = uc.roi;
+  const vstatus = verificationOf(uc);
 
   return (
     <>
-      <div className="overlay" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={uc.title || uc.url}>
+      <section className="detail-page" aria-label={uc.title || uc.url}>
+        {backBar}
+        <div className="container detail-wrap">
         <div className="detail-hero">
-          {uc.screenshot ? <img src={uc.screenshot} alt="" /> : <HeroShot uc={uc} hidden={uc.customer?.hidden} building={processing} />}
-          <button className="btn btn-icon detail-close" onClick={onClose} aria-label={t("close")}><Icon name="close" /></button>
+          {uc.screenshot ? <img src={uc.screenshot} alt="" /> : <NoShot status={vstatus} />}
         </div>
         <div className="detail-head">
           <div className="card-tags">
@@ -184,7 +198,6 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
               <label className={`btn ${uc.screenshot ? "" : "btn-shot"}`}>{shotBusy ? <span className="spinner" /> : <Icon name="upload" size={16} />} {uc.screenshot ? t("replace_screenshot") : t("add_screenshot")}<input id="detail-shot" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => addShot(e.target.files?.[0])} /></label>
               <button className="btn" disabled={processing} onClick={async () => { try { await api.requestOrbitUpdate([uc.id]); toast(t("orbit_started")); } catch (e) { toast(e.message || String(e.code)); } }}><Icon name="refresh" size={16} /> {t("orbit_refresh_one")}</button>
               <button className="btn" onClick={() => setSharing(true)}><Icon name="send" size={16} /> {t("share_client")}</button>
-              <button className="btn" disabled={drawing || processing} onClick={async () => { setDrawing(true); try { await api.redraw(uc.id); toast(t("toast_redrawn")); } catch (e) { toast(e.message || String(e.code)); } finally { setDrawing(false); } }}>{drawing ? <span className="spinner" /> : <Icon name="spark" size={16} />} {t("redraw")}</button>
               <button className="btn" onClick={() => setEditing(!editing)} aria-pressed={editing}><Icon name="edit" size={16} /> {t("edit")}</button>
               <button className="btn" disabled={processing} onClick={() => { api.reanalyze(uc.id); toast(t("toast_rerun")); }}><Icon name="refresh" size={16} /> {t("rerun")}</button>
               {sureDelete
@@ -198,6 +211,19 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
           <div className="stack">
             {editing && editUc && <Editor key={editUc.updatedAt} uc={editUc} config={config} onDone={(saved) => { setEditing(false); if (saved) toast(t("toast_saved")); }} />}
             {uc.status === "failed" && <div className="panel notice-error">{uc.error}</div>}
+            {canEdit && (
+              <div className="panel verify-panel">
+                <h3>{t("verification")} <VerifyPill status={vstatus} /></h3>
+                <div className="row">
+                  <label className="label" htmlFor="v-status" style={{ margin: 0 }}>{t("status")}</label>
+                  <select id="v-status" className="select" style={{ flex: 1, minWidth: 0 }} value={vstatus} onChange={(e) => api.setVerification(uc.id, e.target.value).then(() => toast(t("toast_saved")))}>
+                    {VERIFY.map((v) => <option key={v} value={v}>{t(`v_${v}`)}</option>)}
+                  </select>
+                </div>
+                <p className="muted" style={{ margin: "10px 0 0", fontSize: 13 }}>{t(`v_${vstatus}_help`)}</p>
+                {uc.slackSource && <p style={{ margin: "10px 0 0", fontSize: 14 }}><Icon name="link" size={14} /> {t("slack_source")}: <a className="inline-link" href={uc.slackSource} target="_blank" rel="noreferrer">{t("open_in_slack")}</a></p>}
+              </div>
+            )}
             {canEdit && !uc.screenshot && !processing && (
               <div className="panel shot-ask"><Icon name="upload" size={18} /><span>{t("shot_ask")}</span></div>
             )}
@@ -234,10 +260,6 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
                 {uc.personas?.length > 0 && <><h3>{t("detail_personas")}</h3><div className="multi">{uc.personas.map((c) => <span key={c} className="pill">{c}</span>)}</div></>}
               </div>
             )}
-            <div className="panel">
-              <h3>{t("dashboard_view")}</h3>
-              <div className="dash-frame">{uc.screenshot ? <img src={uc.screenshot} alt="" /> : <DashboardArt uc={uc} hidden={uc.customer?.hidden} />}</div>
-            </div>
             <div className="panel">
               <h3>{t("detail_assets")}</h3>
               <div className="assets">
@@ -293,7 +315,8 @@ export default function Detail({ id, items, config, canEdit, onClose, toast }) {
             )}
           </div>
         </div>
-      </aside>
+        </div>
+      </section>
       {sharing && <ShareDialog uc={uc} onClose={() => setSharing(false)} toast={toast} />}
     </>
   );

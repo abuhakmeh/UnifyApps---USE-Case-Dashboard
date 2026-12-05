@@ -5,6 +5,9 @@ import { VERTICALS, USE_CASE_TYPES, STAGES } from "./lib/taxonomy.js";
 import { redact, stats, graph } from "./lib/core.js";
 import { analyse, estimateRoi, ask, freshPipeline, illustrate, roiQuestions, roiHypothesis } from "./lib/agents.js";
 import { computeRoi, cleanInputs } from "./lib/roi.js";
+import { findDuplicate, initialVerification, isLive, looksLikeSecret, isSlackLink, verificationOf, linkKey, VERIFY } from "./lib/verify.js";
+
+const secretError = () => Object.assign(new Error("That looks like a password or sign-in detail. Demo credentials are never saved here: remove it and try again."), { code: "secret" });
 
 const use = (name) => (window.claude?.use ? window.claude.use(name).catch(() => null) : Promise.resolve(null));
 const caps = {};
@@ -56,7 +59,7 @@ async function reanalyseCaptured() {
   reanalysing = true;
   try {
     for (const u of items.filter((x) => x.needsReanalysis && x.status === "ready")) {
-      await save(u.id, { needsReanalysis: false, locked: (u.locked || []).filter((f) => !["title", "titleAr", "summary", "summaryAr"].includes(f)) });
+      await save(u.id, { needsReanalysis: false, verification: "ready", locked: (u.locked || []).filter((f) => !["title", "titleAr", "summary", "summaryAr"].includes(f)) });
       await runPipeline(u.id);
     }
   } finally { reanalysing = false; }
@@ -124,18 +127,8 @@ async function runPipeline(id, screenshotBlob) {
       await step("brand", { status: "done", detail: c2.customer?.logo ? `${name} · logo on file` : `${name} · upload a logo on the profile` });
     } else await step("brand", { status: "skipped", detail: "No customer identified" });
 
-    if (items.find((u) => u.id === id).screenshot) await step("artist", { status: "skipped", detail: "Using the screenshot" });
-    else { await step("artist", { status: "running" }); try {
-      const c4 = items.find((u) => u.id === id);
-      const svg = await illustrate(sample, { ...p, title: c4.title, summary: c4.summary, type: c4.type, verticals: c4.verticals });
-      const assets = await cap("assets");
-      if (svg && assets) {
-        const r = await assets.upload(new Blob([svg], { type: "image/svg+xml" }), { type: "image/svg+xml" });
-        if (c4.coverArtId) assets.delete(c4.coverArtId).catch(() => {});
-        await save(id, { coverArt: r.url, coverArtId: r.id });
-        await step("artist", { status: "done", detail: "Cover picture drawn" });
-      } else await step("artist", { status: "skipped", detail: sample ? "No picture returned" : "Needs Claude" });
-    } catch (e) { await step("artist", { status: "failed", detail: e.message || String(e.code) }); } }
+    // Drawn cover art is off: cards show a real screenshot or "No screenshot yet".
+    await step("artist", { status: "skipped", detail: "Off: cards show a real screenshot or “No screenshot yet”" });
 
     const c3 = items.find((u) => u.id === id);
     await step("graph", { status: "done", detail: `${(c3.verticals?.length || 0) + (c3.integrations?.length || 0) + (name ? 1 : 0) + 1} relationships indexed` });
@@ -159,12 +152,14 @@ export const api = {
   },
   list: async (reveal) => { await start(); return items.map(view(reveal)); },
   get: async (id, reveal) => { await start(); const u = items.find((x) => x.id === id); if (!u) throw new Error("Not found"); return view(reveal)(u); },
-  create: async ({ url, customer, customerDetected, notes, confidential, screenshot }) => {
+  create: async ({ url, customer, customerDetected, notes, confidential, screenshot, slackSource }) => {
     await start();
     let u; try { u = new URL(url); } catch { throw new Error("That does not look like a valid link"); }
     if (!/^https?:$/.test(u.protocol)) throw new Error("Only http(s) links are supported");
-    const dupe = items.find((x) => x.url === u.href);
-    if (dupe) throw new Error("This link is already in your catalogue");
+    if ([notes, customer, slackSource].some(looksLikeSecret)) throw secretError();
+    if (slackSource && !isSlackLink(slackSource)) throw Object.assign(new Error("The Slack source must be a Slack message link (https://….slack.com/…)."), { code: "slack" });
+    const dupe = findDuplicate(items, u.href);
+    if (dupe) throw Object.assign(new Error("This demo is already in your catalogue."), { code: "duplicate", existing: dupe });
     let shotUrl = "", shotId = "";
     if (screenshot) {
       const assets = await cap("assets");
@@ -176,6 +171,7 @@ export const api = {
       type: "", secondaryTypes: [], verticals: [], stage: "Prototype", capabilities: [], integrations: [], personas: [], tags: [],
       customer: customer ? { name: customer, logo: null } : null, customerHint: customer || "", customerDetected: Boolean(customerDetected && customer), ownerNotes: notes || "",
       confidential: Boolean(confidential), featured: false, roi: null, screenshot: shotUrl, screenshotId: shotId, locked: [],
+      verification: initialVerification({ url: u.href, screenshot: shotUrl }), slackSource: (slackSource || "").trim(),
       assets: notes ? [{ id: newId(), kind: "note", title: "Owner notes", text: notes, createdAt: now() }] : [], pipeline: freshPipeline(), analyzer: "",
     };
     items.unshift({ id, ...uc });
@@ -186,8 +182,10 @@ export const api = {
   },
   update: async (id, body) => {
     const uc = items.find((x) => x.id === id); if (!uc) throw new Error("Not found");
+    if (["title", "titleAr", "summary", "summaryAr", "slackSource"].some((k) => looksLikeSecret(body[k]))) throw secretError();
+    if (body.slackSource && !isSlackLink(body.slackSource)) throw Object.assign(new Error("The Slack source must be a Slack message link (https://….slack.com/…)."), { code: "slack" });
     const patch = {};
-    for (const k of ["title", "titleAr", "summary", "summaryAr", "type", "verticals", "stage", "capabilities", "integrations", "confidential", "featured"]) if (k in body) patch[k] = body[k];
+    for (const k of ["title", "titleAr", "summary", "summaryAr", "type", "verticals", "stage", "capabilities", "integrations", "confidential", "featured", "slackSource", "verification"]) if (k in body) patch[k] = body[k];
     patch.locked = [...new Set([...(uc.locked || []), ...Object.keys(patch).filter((k) => ["title", "titleAr", "summary", "summaryAr", "type", "verticals", "stage"].includes(k))])];
     // Never let the anonymous label ("Banking client") replace a real customer name.
     if (body.customer?.name && body.customer.name === `${uc.verticals?.[0] || "Enterprise"} client` && uc.customer?.name !== body.customer.name) delete body.customer;
@@ -216,7 +214,7 @@ export const api = {
     } else if (data.url) {
       if (!/^https:\/\//i.test(data.url)) throw new Error("Links must start with https://");
       Object.assign(asset, { url: data.url, kind: data.kind || "link" });
-    } else if (data.text) Object.assign(asset, { kind: "note", text: String(data.text).slice(0, 20000) });
+    } else if (data.text) { if (looksLikeSecret(data.text)) throw secretError(); Object.assign(asset, { kind: "note", text: String(data.text).slice(0, 20000) }); }
     else throw new Error("Add a file, a link or a note");
     if (!asset.title) asset.title = asset.kind === "note" ? "Note" : asset.url;
     await save(id, { assets: [...(uc.assets || []), asset] });
@@ -254,10 +252,24 @@ export const api = {
     const assets = await cap("assets"); if (!assets) throw new Error("Uploads are not available here");
     const r = await assets.upload(file);
     if (uc.screenshotId) assets.delete(uc.screenshotId).catch(() => {});
-    await save(id, { screenshot: r.url, screenshotId: r.id });
+    // Replacing the cover changes only the cover (and marks the demo verified); nothing else is re-written.
+    await save(id, { screenshot: r.url, screenshotId: r.id, verification: "ready" });
     log("asset", uc.title, id, "screenshot");
-    runPipeline(id, file);
   },
+  setVerification: async (id, v) => { if (VERIFY.includes(v)) await save(id, { verification: v }); },
+  findDuplicate: (url, exceptId) => findDuplicate(items, url, exceptId),
+  updateExisting: async (id, { screenshot, notes, slackSource }) => {
+    const uc = items.find((x) => x.id === id); if (!uc) throw new Error("Not found");
+    if ([notes, slackSource].some(looksLikeSecret)) throw secretError();
+    if (screenshot) await api.setScreenshot(id, screenshot);
+    const patch = {};
+    if (notes?.trim()) patch.assets = [...(items.find((x) => x.id === id).assets || []), { id: newId(), kind: "note", title: "Owner notes", text: notes.trim().slice(0, 20000), createdAt: now() }];
+    if (slackSource?.trim() && !uc.slackSource) { if (!isSlackLink(slackSource)) throw Object.assign(new Error("The Slack source must be a Slack message link."), { code: "slack" }); patch.slackSource = slackSource.trim(); }
+    if (Object.keys(patch).length) await save(id, patch);
+    log("asset", uc.title, id, "update existing");
+  },
+  duplicates: () => { const m = new Map(); for (const u of items) { const k = linkKey(u.url || ""); if (k) m.set(k, [...(m.get(k) || []), u]); } return [...m.values()].filter((g) => g.length > 1); },
+  verificationOf,
   answerContext: async (id, answer) => {
     const uc = items.find((x) => x.id === id); if (!uc || !answer.trim()) return;
     const notes = [uc.ownerNotes, answer.trim()].filter(Boolean).join("\n");
@@ -285,9 +297,9 @@ export const api = {
     log("roi_case", uc.title, id);
     return roiCase;
   },
-  stats: async () => { await start(); return stats(items.map(view(false)), settings.hideCustomers ? activity.map((e) => ({ ...e, title: items.find((u) => u.id === e.useCaseId) ? view(false)(items.find((u) => u.id === e.useCaseId)).title : e.title, detail: "" })) : activity); },
-  graph: async () => { await start(); return graph(items.map(view(false))); },
-  ask: async (question, lang, history, onText) => ask(await cap("sample"), question, { list: items.map(view(false)), lang, history, onText }),
+  stats: async () => { await start(); return stats(items.filter(isLive).map(view(false)), settings.hideCustomers ? activity.map((e) => ({ ...e, title: items.find((u) => u.id === e.useCaseId) ? view(false)(items.find((u) => u.id === e.useCaseId)).title : e.title, detail: "" })) : activity); },
+  graph: async () => { await start(); return graph(items.filter(isLive).map(view(false))); },
+  ask: async (question, lang, history, onText) => ask(await cap("sample"), question, { list: items.filter(isLive).map(view(false)), lang, history, onText }),
   settings: async (patch) => { const db = await cap("db"); settings = { ...settings, ...patch }; await db.doc("meta/settings").set(settings); emit(); return settings; },
   exportCsv: async () => {
     const rows = items.filter((u) => u.status === "ready").map(view(false));
