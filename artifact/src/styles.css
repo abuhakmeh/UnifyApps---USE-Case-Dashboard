@@ -511,3 +511,13 @@ td.strong { color: var(--text); font-weight: 500; }
 }
 /* On phones the floating Ask AI button would sit on top of cards; Ask AI stays in the menu. */
 @media (max-width: 640px) { .fab { display: none; } }
+/* ---------- orbit ring sized to fit: no intersecting or see-through cards ---------- */
+.orbit { --r: 300px; --cw: 220px; --ch: 230px; }
+.orbit-stage { height: calc(var(--ch) + 90px); perspective: calc(var(--r) * 4 + 600px); }
+.orbit-ring { top: 50%; }
+.orbit-card { width: var(--cw); left: calc(var(--cw) / -2); top: calc(var(--ch) / -2); background: var(--surface-solid); transition: box-shadow .25s, opacity .2s; }
+.orbit-info b { font-size: clamp(12px, calc(var(--cw) / 16), 14px); }
+@media (max-width: 640px) { .orbit-card { width: var(--cw); left: calc(var(--cw) / -2); top: calc(var(--ch) / -2); } .orbit-stage { height: calc(var(--ch) + 70px); } }
+.orbit-meta { align-items: baseline; }
+.orbit-meta > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orbit-meta em { flex-shrink: 0; }
